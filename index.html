@@ -1011,43 +1011,11 @@
           </div>
           <div class="flex flex-wrap items-center gap-2.5 shrink-0">
             <button type="button" id="dash-super-admin-btn" class="hidden px-3.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition cursor-pointer whitespace-nowrap">← Back to Super Admin</button>
-            <button type="button" id="dash-google-sync-btn" class="hidden px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 hover:border-orange-500 transition cursor-pointer whitespace-nowrap">Sign In with Google</button>
             <button type="button" id="dash-view-market-btn" data-switch-view="market" class="hidden px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 hover:border-orange-500 transition cursor-pointer whitespace-nowrap">View Market</button>
             <button type="button" id="dash-view-projects-btn" data-switch-view="projects" class="hidden px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 hover:border-emerald-500 transition cursor-pointer whitespace-nowrap">View Projects</button>
             <button type="button" id="dash-view-scouts-btn" data-switch-view="scouts" class="hidden px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 hover:border-sky-500 transition cursor-pointer whitespace-nowrap">View Scouts</button>
             <button type="button" id="partner-logout-btn" class="px-4 py-2 rounded-lg bg-slate-900 dark:bg-slate-800 hover:bg-red-600 text-white text-xs font-bold transition cursor-pointer whitespace-nowrap">Log Out</button>
           </div>
-        </div>
-
-        <div id="dash-super-admin-panel" class="hidden rounded-2xl bg-white dark:bg-slate-900 border-2 border-indigo-500/40 p-6 space-y-4">
-          <div class="flex items-center justify-between gap-2">
-            <div>
-              <span class="inline-block px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 text-[10px] font-extrabold uppercase tracking-wider">Super Admin Control</span>
-              <h2 class="text-base font-black text-slate-950 dark:text-white mt-1">Super Admin Security &amp; Department Passwords</h2>
-              <p class="text-xs text-slate-500 dark:text-slate-400">Manage Super Admin Google verification and rotate login passwords for Vendor Admin, Scouts Admin, or Project Helper Admin anytime.</p>
-            </div>
-            <button type="button" id="dash-super-admin-close" class="px-3 py-1 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-bold cursor-pointer">Close</button>
-          </div>
-
-          <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-2">
-            <div class="text-xs">
-              <span class="font-bold text-slate-800 dark:text-slate-200 block">Account Verification</span>
-              <span id="dash-google-status" class="text-slate-500 dark:text-slate-400">Sign in with Google for verified Super Admin access</span>
-            </div>
-            <button type="button" id="dash-google-account-btn" class="px-3.5 py-2 rounded-lg bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:bg-orange-500 hover:text-white text-xs font-bold transition cursor-pointer whitespace-nowrap">
-              Continue with Google
-            </button>
-          </div>
-
-          <div id="dash-super-admin-list" class="space-y-3"></div>
-        </div>
-
-        <div id="dash-admin-sync-banner" class="hidden rounded-2xl bg-amber-500/10 border border-amber-500/30 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div class="text-xs">
-            <p class="font-extrabold text-amber-800 dark:text-amber-300">Admin Verification Required</p>
-            <p class="text-slate-600 dark:text-slate-300 mt-0.5">Sign in with your authorized Google account to confirm payments and manage partner approvals.</p>
-          </div>
-          <button type="button" id="dash-admin-sync-cta" class="px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold text-xs cursor-pointer whitespace-nowrap shrink-0">Sign In with Google →</button>
         </div>
 
         <div id="partner-dashboard-content" class="space-y-6">
@@ -3214,10 +3182,6 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
       }
 
       function updateCloudUiBadges(cloud) {
-        const dashGoogleStatus = document.getElementById('dash-google-status');
-        const dashGoogleAccountBtn = document.getElementById('dash-google-account-btn');
-        const dashSyncBtn = document.getElementById('dash-google-sync-btn');
-        const adminSyncBanner = document.getElementById('dash-admin-sync-banner');
         const saGoogleStatus = document.getElementById('sa-dash-google-status');
         const saGoogleBtn = document.getElementById('sa-dash-google-btn');
         const saSyncBtn = document.getElementById('sa-sync-all-btn');
@@ -3225,15 +3189,6 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
         const fbUser = cloud && cloud.user;
         const sess = typeof getSessionAccount === 'function' ? getSessionAccount() : null;
         const isSuperAdminSession = Boolean(sess && sess.role === 'super_admin');
-        const isDeptAdminSession = Boolean(sess && ['vendor_admin', 'scout_admin', 'project_helper_admin'].includes(sess.role));
-        if (dashGoogleStatus) {
-          dashGoogleStatus.textContent = fbUser
-            ? `Signed in: ${fbUser.email || fbUser.displayName}`
-            : 'Sign in with Google for verified Super Admin access';
-        }
-        if (dashGoogleAccountBtn) {
-          dashGoogleAccountBtn.textContent = fbUser ? 'Sign Out' : 'Continue with Google';
-        }
         if (saGoogleStatus) {
           saGoogleStatus.textContent = fbUser
             ? (fbUser.isAdmin ? `Verified Super Admin: ${fbUser.email || fbUser.displayName}` : `Signed in as ${fbUser.email || fbUser.displayName} (Not Super Admin email)`)
@@ -3252,12 +3207,6 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
             : 'Waiting for Firebase connection...';
           saSyncStatus.textContent = saLastSyncSummary ? `${saLastSyncSummary} (${cloudSummary})` : cloudSummary;
         }
-        if (dashSyncBtn) {
-          dashSyncBtn.classList.toggle('hidden', isSuperAdminSession || !isDeptAdminSession || Boolean(fbUser));
-          dashSyncBtn.textContent = 'Sign In with Google';
-        }
-        const needsAdminSync = Boolean(isDeptAdminSession && (!fbUser || !fbUser.isAdmin));
-        if (adminSyncBanner) adminSyncBanner.classList.toggle('hidden', isSuperAdminSession || !needsAdminSync);
         if (typeof renderSuperAdminPanels === 'function') renderSuperAdminPanels(cloud);
       }
 
@@ -5097,62 +5046,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
         });
       }
 
-      const dashGoogleAccountBtnEl = document.getElementById('dash-google-account-btn');
-      const dashGoogleSyncBtnEl = document.getElementById('dash-google-sync-btn');
-      const dashAdminSyncCtaEl = document.getElementById('dash-admin-sync-cta');
-
       let dashAuthInFlight = false;
-      if (dashGoogleAccountBtnEl) {
-        dashGoogleAccountBtnEl.addEventListener('click', async () => {
-          const fb = window.UniNestFirebase;
-          if (!fb) {
-            showToast('Please Wait', 'Account service is still starting. Please try again in a moment.');
-            return;
-          }
-          if (dashAuthInFlight || dashGoogleAccountBtnEl.disabled) return;
-          dashAuthInFlight = true;
-          dashGoogleAccountBtnEl.disabled = true;
-          try {
-            if (latestCloudSnap?.user) {
-              await fb.signOutGoogle();
-              showToast('Signed Out', 'Google account disconnected.');
-            } else {
-              await fb.signInGoogle();
-              showToast('Signed In', 'Google account connected.');
-            }
-          } catch (err) {
-            showToast('Google Sign-In', (err && err.message) || 'Could not connect Google account.');
-          } finally {
-            dashAuthInFlight = false;
-            dashGoogleAccountBtnEl.disabled = false;
-          }
-        });
-      }
-
-      async function handleDashGoogleSync() {
-        const fb = window.UniNestFirebase;
-        if (!fb) {
-          showToast('Please Wait', 'Account service is still starting.');
-          return;
-        }
-        if (dashAuthInFlight) return;
-        dashAuthInFlight = true;
-        if (dashGoogleSyncBtnEl) dashGoogleSyncBtnEl.disabled = true;
-        if (dashAdminSyncCtaEl) dashAdminSyncCtaEl.disabled = true;
-        try {
-          await fb.signInGoogle();
-          showToast('Account Verified', 'Your Google account is now signed in.');
-        } catch (err) {
-          showToast('Sign-In Notice', (err && err.message) || 'Could not complete Google sign-in.');
-        } finally {
-          dashAuthInFlight = false;
-          if (dashGoogleSyncBtnEl) dashGoogleSyncBtnEl.disabled = false;
-          if (dashAdminSyncCtaEl) dashAdminSyncCtaEl.disabled = false;
-        }
-      }
-      if (dashGoogleSyncBtnEl) dashGoogleSyncBtnEl.addEventListener('click', handleDashGoogleSync);
-      if (dashAdminSyncCtaEl) dashAdminSyncCtaEl.addEventListener('click', handleDashGoogleSync);
-
       const dashSuperAdminBtn = document.getElementById('dash-super-admin-btn');
       const dashSuperAdminPanel = document.getElementById('dash-super-admin-panel');
       const dashSuperAdminList = document.getElementById('dash-super-admin-list');
