@@ -182,8 +182,13 @@ class UniNestFirebaseEngine {
   }
 
   public async init() {
-    this.snapshot.connected = await testConnection();
     this.attachPublicListeners();
+    void testConnection().then((ok) => {
+      if (ok && !this.snapshot.connected) {
+        this.snapshot.connected = true;
+        this.emit();
+      }
+    });
     onAuthStateChanged(auth, async (fbUser: User | null) => {
       this.clearAuthListeners();
       if (!fbUser) {
