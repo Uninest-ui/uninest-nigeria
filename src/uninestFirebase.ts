@@ -34,8 +34,22 @@ function strMax<K extends keyof EntityMap>(entity: K, prop: string, fallback: nu
 }
 
 function clampStr(val: unknown, maxLen: number, fallback = ''): string {
-  const s = String(val ?? fallback).trim();
+  const raw = val === null || val === undefined ? '' : String(val).trim();
+  const s = raw.length > 0 ? raw : String(fallback).trim();
   return s.length > maxLen ? s.slice(0, maxLen) : s;
+}
+
+function clampMinStr(val: unknown, minLen: number, maxLen: number, fallback: string): string {
+  const s = clampStr(val, maxLen, fallback);
+  if (s.length >= minLen) return s;
+  const fb = String(fallback).trim();
+  return fb.length > maxLen ? fb.slice(0, maxLen) : fb;
+}
+
+function sanitizeMediaUrl(val: unknown): string {
+  const s = val === null || val === undefined ? '' : String(val).trim();
+  if (!s || s.startsWith('/images/')) return '';
+  return s;
 }
 
 function sanitizeId(val: unknown, maxLen = 128): string {
@@ -53,6 +67,16 @@ function posNum(val: unknown, fallback = 1): number {
 function nonNegNum(val: unknown, fallback = 0): number {
   const n = Number(val);
   return Number.isFinite(n) && n >= 0 ? n : fallback;
+}
+
+function splitTenPercentFee(amount: unknown, explicitShare?: unknown): { total: number; partnerShare: number; adminCommission: number } {
+  const total = posNum(amount, 1);
+  const rawShare = Number(explicitShare);
+  const partnerShare = Number.isFinite(rawShare) && rawShare > 0 && rawShare <= total
+    ? Math.round(rawShare)
+    : Math.round(total / 1.10);
+  const adminCommission = Math.max(0, total - partnerShare);
+  return { total, partnerShare, adminCommission };
 }
 
 async function sha256Hex(input: string): Promise<string> {
@@ -104,6 +128,8 @@ export interface UniNestCloudSnapshot {
   partnerAccounts: Record<string, any>[];
   serviceSubmissions: Record<string, any>[];
   vendorAdminBalance: number;
+  scoutAdminBalance: number;
+  helperAdminBalance: number;
 }
 
 class UniNestFirebaseEngine {
@@ -111,6 +137,7 @@ class UniNestFirebaseEngine {
   private authUnsubs: Unsubscribe[] = [];
   private subscribers = new Set<(snap: UniNestCloudSnapshot) => void>();
   private seededThisSession = false;
+  private seedAttempts = 0;
 
   public snapshot: UniNestCloudSnapshot = {
     connected: false,
@@ -134,6 +161,8 @@ class UniNestFirebaseEngine {
     partnerAccounts: [],
     serviceSubmissions: [],
     vendorAdminBalance: 0,
+    scoutAdminBalance: 0,
+    helperAdminBalance: 0,
   };
 
   private emit() {
@@ -213,6 +242,7 @@ class UniNestFirebaseEngine {
       onSnapshot(
         collection(db, 'vendors'),
         (snap) => {
+          this.snapshot.connected = true;
           this.snapshot.vendors = snap.docs.map((d) => ({ ...d.data(), id: d.id }));
           this.emit();
         },
@@ -224,6 +254,7 @@ class UniNestFirebaseEngine {
       onSnapshot(
         collection(db, 'products'),
         (snap) => {
+          this.snapshot.connected = true;
           this.snapshot.products = snap.docs.map((d) => ({ ...d.data(), id: d.id }));
           this.emit();
         },
@@ -290,7 +321,10 @@ class UniNestFirebaseEngine {
         doc(db, 'platform_stats', 'summary'),
         (snap) => {
           if (snap.exists()) {
-            this.snapshot.vendorAdminBalance = Number(snap.data().vendorAdminBalance || 0);
+            const d = snap.data();
+            this.snapshot.vendorAdminBalance = Number(d.vendorAdminBalance || 0);
+            this.snapshot.scoutAdminBalance = Number(d.scoutAdminBalance || 0);
+            this.snapshot.helperAdminBalance = Number(d.helperAdminBalance || 0);
             this.emit();
           }
         },
@@ -560,163 +594,414 @@ class UniNestFirebaseEngine {
   }
 
   public async signInGoogle(): Promise<User> {
+    this.seedAttempts = 0;
     const u = await signInWithGoogle();
     await this.hydrateUserSnapshot(u);
     return u;
   }
 
   public async signOutGoogle(): Promise<void> {
+    this.seededThisSession = false;
+    this.seedAttempts = 0;
     return signOutGoogle();
   }
 
-  // Idempotent Admin Seed if Firestore collections are empty
-  public async seedDefaultDataIfEmpty(defaultState: any): Promise<boolean> {
-    if (this.seededThisSession || !auth.currentUser || !this.snapshot.user?.isAdmin) {
-      return false;
+  // Full Super Admin Sync (Commits parents before children in safe chunked batches, respecting firestore.rules)
+  public async syncAllToFirebase(
+    siteState: any,
+    options: { forceUpdate?: boolean } = {}
+  ): Promise<{
+    synced: boolean;
+    counts: { vendors: number; products: number; scouts: number; helpers: number; accounts: number; extras: number };
+  }> {
+    if (!auth.currentUser || !this.snapshot.user?.isAdmin) {
+      throw new Error('Super Admin Google account verification is required before syncing to Firebase.');
     }
-    this.seededThisSession = true;
+
+    const forceUpdate = Boolean(options.forceUpdate);
+    type BatchOp = (batch: ReturnType<typeof writeBatch>) => void;
+    const commitChunked = async (ops: BatchOp[]) => {
+      for (let i = 0; i < ops.length; i += 350) {
+        const batch = writeBatch(db);
+        ops.slice(i, i + 350).forEach((fn) => fn(batch));
+        await batch.commit();
+      }
+    };
+
+    let stage = 'read_existing_collections';
     try {
-      const existingVendors = await getDocs(collection(db, 'vendors'));
-      if (!existingVendors.empty) {
-        // Ensure department admin credential docs exist if added later, without overwriting rotated codes
-        const deptAdmins = (defaultState.accounts || []).filter((a: any) =>
-          ['vendor_admin', 'scout_admin', 'project_helper_admin'].includes(a.role)
-        );
-        for (const acc of deptAdmins) {
-          const accId = sanitizeId(acc.id);
-          const accRef = doc(db, 'partner_accounts', accId);
-          const existingAcc = await getDoc(accRef);
-          if (!existingAcc.exists()) {
-            const b = writeBatch(db);
-            b.set(accRef, {
+      const [
+        statsSnap,
+        existingVendorsSnap,
+        existingProductsSnap,
+        existingScoutsSnap,
+        existingHelpersSnap,
+        existingAccountsSnap,
+        existingWithdrawalsSnap,
+        existingBookingsSnap,
+        existingOrdersSnap,
+        existingFeaturedSnap,
+        existingSubmissionsSnap,
+      ] = await Promise.all([
+        getDoc(doc(db, 'platform_stats', 'summary')),
+        getDocs(collection(db, 'vendors')),
+        getDocs(collection(db, 'products')),
+        getDocs(collection(db, 'scouts')),
+        getDocs(collection(db, 'project_helpers')),
+        getDocs(collection(db, 'partner_accounts')),
+        getDocs(collection(db, 'withdrawals')),
+        getDocs(collection(db, 'scout_bookings')),
+        getDocs(collection(db, 'orders')),
+        getDocs(collection(db, 'featured_requests')),
+        getDocs(collection(db, 'service_submissions')),
+      ]);
+
+      const existingVendorIds = new Set(existingVendorsSnap.docs.map((d) => d.id));
+      const existingProductIds = new Set(existingProductsSnap.docs.map((d) => d.id));
+      const existingScoutIds = new Set(existingScoutsSnap.docs.map((d) => d.id));
+      const existingHelperIds = new Set(existingHelpersSnap.docs.map((d) => d.id));
+      const existingAccountMap = new Map(existingAccountsSnap.docs.map((d) => [d.id, d.data()]));
+      const existingWithdrawalIds = new Set(existingWithdrawalsSnap.docs.map((d) => d.id));
+      const existingBookingIds = new Set(existingBookingsSnap.docs.map((d) => d.id));
+      const existingOrderIds = new Set(existingOrdersSnap.docs.map((d) => d.id));
+      const existingFeaturedIds = new Set(existingFeaturedSnap.docs.map((d) => d.id));
+      const existingSubmissionIds = new Set(existingSubmissionsSnap.docs.map((d) => d.id));
+
+      const parentOps: BatchOp[] = [];
+      const knownVendorIds = new Set(existingVendorIds);
+      const counts = { vendors: 0, products: 0, scouts: 0, helpers: 0, accounts: 0, extras: 0 };
+
+      // 1. Platform Stats Summary
+      const localVendorBal = nonNegNum(siteState?.vendorAdminBalance, 0);
+      const localScoutBal = nonNegNum(siteState?.scoutAdminBalance, 0);
+      const localHelperBal = nonNegNum(siteState?.helperAdminBalance, 0);
+      if (!statsSnap.exists()) {
+        parentOps.push((batch) => {
+          batch.set(doc(db, 'platform_stats', 'summary'), {
+            id: 'summary',
+            vendorAdminBalance: localVendorBal,
+            scoutAdminBalance: localScoutBal,
+            helperAdminBalance: localHelperBal,
+            totalConfirmedOrders: 0,
+            updatedAt: serverTimestamp(),
+          });
+        });
+      } else if (forceUpdate) {
+        const curStats = statsSnap.data() || {};
+        parentOps.push((batch) => {
+          batch.update(doc(db, 'platform_stats', 'summary'), {
+            vendorAdminBalance: Math.max(nonNegNum(curStats.vendorAdminBalance, 0), localVendorBal),
+            scoutAdminBalance: Math.max(nonNegNum(curStats.scoutAdminBalance, 0), localScoutBal),
+            helperAdminBalance: Math.max(nonNegNum(curStats.helperAdminBalance, 0), localHelperBal),
+            updatedAt: serverTimestamp(),
+          });
+        });
+      }
+
+      // 2. Partner Accounts + Auth Lookup + Vendors + Scouts
+      stage = 'prepare_partner_accounts';
+      const validRoles = new Set(['super_admin', 'vendor_admin', 'scout_admin', 'project_helper_admin', 'vendor', 'project_helper', 'scout']);
+      const accountsList = Array.isArray(siteState?.accounts) ? siteState.accounts : [];
+      for (const acc of accountsList) {
+        if (!validRoles.has(String(acc.role || ''))) continue;
+        const accId = sanitizeId(acc.id);
+        const existingAcc = existingAccountMap.get(accId);
+        const resolvedLogin = acc.role === 'scout_admin' && String(acc.loginName || existingAcc?.loginName || '').trim().toLowerCase() === 'scoutsadmin'
+          ? 'scoutadmin'
+          : (acc.loginName || existingAcc?.loginName || accId);
+        const loginName = clampMinStr(resolvedLogin, 2, 60, 'partner');
+        const code = clampMinStr(acc.code || existingAcc?.code || 'CODE-0000', 4, 60, 'CODE-0000');
+        const cleanAvatar = clampStr(sanitizeMediaUrl(acc.avatar), 250000);
+
+        if (!existingAcc) {
+          parentOps.push((batch) => {
+            batch.set(doc(db, 'partner_accounts', accId), {
               id: accId,
               ownerUid: '',
               role: acc.role,
-              name: clampStr(acc.name, strMax('PartnerAccount', 'name', 120), 'Admin'),
-              loginName: clampStr(acc.loginName, 60, 'admin'),
-              code: clampStr(acc.code, 60, 'ADMIN-01'),
+              name: clampMinStr(acc.name, 2, strMax('PartnerAccount', 'name', 120), 'UniNest Partner'),
+              loginName,
+              code,
               location: clampStr(acc.location || '', 160),
               university: clampStr(acc.university || '', 120),
-              helperId: '',
-              avatar: clampStr(acc.avatar || '', 250000),
-              balance: 0,
+              helperId: clampStr(acc.helperId || '', 128),
+              avatar: cleanAvatar,
+              balance: nonNegNum(acc.balance, 0),
               createdAt: serverTimestamp(),
               updatedAt: serverTimestamp(),
             });
-            const hash = await sha256Hex(`${String(acc.loginName || '').trim().toLowerCase()}:${String(acc.code || '').trim()}`);
-            b.set(doc(db, 'partner_auth', hash), {
-              id: hash,
-              accountId: accId,
-              role: acc.role,
-              name: clampStr(acc.name, 120, 'Admin'),
-              location: clampStr(acc.location || '', 160),
-              university: clampStr(acc.university || '', 120),
-              helperId: '',
+          });
+          counts.accounts += 1;
+        } else if (forceUpdate) {
+          parentOps.push((batch) => {
+            batch.update(doc(db, 'partner_accounts', accId), {
+              name: clampMinStr(acc.name, 2, strMax('PartnerAccount', 'name', 120), existingAcc.name || 'UniNest Partner'),
+              loginName,
+              location: clampStr(acc.location || existingAcc.location || '', 160),
+              university: clampStr(acc.university || existingAcc.university || '', 120),
+              helperId: clampStr(acc.helperId || existingAcc.helperId || '', 128),
+              avatar: cleanAvatar,
+              balance: nonNegNum(acc.balance, 0),
               updatedAt: serverTimestamp(),
             });
-            await b.commit();
+          });
+          counts.accounts += 1;
+        }
+
+        const authLogin = String(acc.role === 'scout_admin' ? loginName : (existingAcc?.loginName || loginName)).trim().toLowerCase();
+        const authCode = String(existingAcc?.code || code).trim();
+        if (!existingAcc || forceUpdate) {
+          const authLogins = acc.role === 'scout_admin'
+            ? Array.from(new Set([authLogin, 'scoutadmin', 'scoutsadmin']))
+            : [authLogin];
+          for (const candidateLogin of authLogins) {
+            const hash = await sha256Hex(`${candidateLogin}:${authCode}`);
+            parentOps.push((batch) => {
+              batch.set(doc(db, 'partner_auth', hash), {
+                id: hash,
+                accountId: accId,
+                role: existingAcc?.role || acc.role,
+                name: clampMinStr(acc.name || existingAcc?.name, 2, 120, 'UniNest Partner'),
+                location: clampStr(acc.location || existingAcc?.location || '', 160),
+                university: clampStr(acc.university || existingAcc?.university || '', 120),
+                helperId: clampStr(acc.helperId || existingAcc?.helperId || '', 128),
+                updatedAt: serverTimestamp(),
+              });
+            });
           }
         }
-        return false;
-      }
-
-      const batch = writeBatch(db);
-
-      // Stats
-      batch.set(doc(db, 'platform_stats', 'summary'), {
-        id: 'summary',
-        vendorAdminBalance: nonNegNum(defaultState.vendorAdminBalance, 0),
-        totalConfirmedOrders: 0,
-        updatedAt: serverTimestamp(),
-      });
-
-      // Partner accounts + vendors + scouts + partner_auth
-      for (const acc of defaultState.accounts || []) {
-        const accId = sanitizeId(acc.id);
-        batch.set(doc(db, 'partner_accounts', accId), {
-          id: accId,
-          ownerUid: '',
-          role: acc.role,
-          name: clampStr(acc.name, strMax('PartnerAccount', 'name', 120), 'Partner'),
-          loginName: clampStr(acc.loginName, 60, 'partner'),
-          code: clampStr(acc.code, 60, 'CODE-0000'),
-          location: clampStr(acc.location || '', 160),
-          university: clampStr(acc.university || '', 120),
-          helperId: clampStr(acc.helperId || '', 128),
-          avatar: clampStr(acc.avatar || '', 250000),
-          balance: nonNegNum(acc.balance, 0),
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
-
-        const hash = await sha256Hex(`${String(acc.loginName || '').trim().toLowerCase()}:${String(acc.code || '').trim()}`);
-        batch.set(doc(db, 'partner_auth', hash), {
-          id: hash,
-          accountId: accId,
-          role: acc.role,
-          name: clampStr(acc.name, 120, 'Partner'),
-          location: clampStr(acc.location || '', 160),
-          university: clampStr(acc.university || '', 120),
-          helperId: clampStr(acc.helperId || '', 128),
-          updatedAt: serverTimestamp(),
-        });
 
         if (acc.role === 'vendor') {
-          batch.set(doc(db, 'vendors', accId), {
-            id: accId,
-            ownerUid: '',
-            name: clampStr(acc.name, 120, 'Vendor'),
-            university: clampStr(acc.university || acc.location || 'Nigerian University', 120),
-            location: clampStr(acc.location || 'Campus', 160),
-            shopTagline: clampStr(acc.shopTagline || 'Verified UniNest Marketplace vendor shop.', 300),
-            avatar: clampStr(acc.avatar || '', 250000),
-            isFeatured: Boolean(acc.isFeatured),
-            featuredPlan: clampStr(acc.featuredPlan || '', 80),
-            featuredUntil: clampStr(acc.featuredUntil || '', 60),
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
-          });
+          knownVendorIds.add(accId);
+          if (!existingVendorIds.has(accId)) {
+            parentOps.push((batch) => {
+              batch.set(doc(db, 'vendors', accId), {
+                id: accId,
+                ownerUid: '',
+                name: clampMinStr(acc.name, 2, 120, 'UniNest Vendor'),
+                university: clampMinStr(acc.university || acc.location, 2, 120, 'Nigerian University'),
+                location: clampMinStr(acc.location, 2, 160, 'Campus'),
+                shopTagline: clampStr(acc.shopTagline || 'Verified UniNest Marketplace vendor shop.', 300),
+                avatar: cleanAvatar,
+                isFeatured: Boolean(acc.isFeatured),
+                featuredPlan: clampStr(acc.featuredPlan || '', 80),
+                featuredUntil: clampStr(acc.featuredUntil || '', 60),
+                createdAt: serverTimestamp(),
+                updatedAt: serverTimestamp(),
+              });
+            });
+            counts.vendors += 1;
+          } else if (forceUpdate) {
+            parentOps.push((batch) => {
+              batch.update(doc(db, 'vendors', accId), {
+                name: clampMinStr(acc.name, 2, 120, 'UniNest Vendor'),
+                university: clampMinStr(acc.university || acc.location, 2, 120, 'Nigerian University'),
+                location: clampMinStr(acc.location, 2, 160, 'Campus'),
+                shopTagline: clampStr(acc.shopTagline || 'Verified UniNest Marketplace vendor shop.', 300),
+                avatar: cleanAvatar,
+                isFeatured: Boolean(acc.isFeatured),
+                featuredPlan: clampStr(acc.featuredPlan || '', 80),
+                featuredUntil: clampStr(acc.featuredUntil || '', 60),
+                updatedAt: serverTimestamp(),
+              });
+            });
+            counts.vendors += 1;
+          }
         }
 
         if (acc.role === 'scout') {
-          const phone = clampStr(acc.phone || '+234 903 984 7154', 40);
-          const masked = phone.length >= 8 ? `${phone.slice(0, 8)} ••• ••${phone.slice(-2)}` : '+234 *** ****';
-          batch.set(doc(db, 'scouts', accId), {
-            id: accId,
-            ownerUid: '',
-            name: clampStr(acc.name, 120, 'Campus Scout'),
-            location: clampStr(acc.location || 'UniNest Campus', 120),
-            specialty: clampStr(acc.specialty || 'Clearance & Campus Support', 200),
-            photo: clampStr(acc.avatar || '/images/uninest_brand_ambassador_1788917779386.jpg', 250000),
-            bio: clampStr(acc.bio || 'Verified UniNest Campus Scout.', 600),
-            maskedPhone: masked,
-            unlockFee: posNum(acc.unlockFee, 3000),
-            jobsCompleted: nonNegNum(acc.jobsCompleted, 0),
-            active: acc.active !== false,
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
-          });
-          batch.set(doc(db, 'scouts', accId, 'private', 'contact'), {
-            id: 'contact',
-            phone,
-            whatsapp: clampStr(String(acc.whatsapp || phone).replace(/\D/g, '') || '2349039847154', 30),
-            updatedAt: serverTimestamp(),
-          });
-          for (const r of acc.reviews || []) {
-            const revId = sanitizeId(r.id);
-            batch.set(doc(db, 'scouts', accId, 'reviews', revId), {
-              id: revId,
-              targetId: accId,
-              authorUid: auth.currentUser.uid,
-              author: clampStr(r.author, 80, 'Student'),
-              rating: Math.min(5, Math.max(1, Number(r.rating || 5))),
-              text: clampStr(r.text, 1000, 'Verified guide.'),
-              dateLabel: clampStr(r.date || 'Nov 2026', 40),
-              createdAt: serverTimestamp(),
+          const phone = clampMinStr(acc.phone, 6, 40, '+234 903 984 7154');
+          const masked = clampMinStr(phone.length >= 8 ? `${phone.slice(0, 8)} ••• ••${phone.slice(-2)}` : '+234 *** ****', 4, 40, '+234 *** ****');
+          const sBase = posNum(acc.baseFee, 3000);
+          const sPub = posNum(acc.unlockFee, Math.round(sBase * 1.10));
+
+          if (!existingScoutIds.has(accId)) {
+            parentOps.push((batch) => {
+              batch.set(doc(db, 'scouts', accId), {
+                id: accId,
+                ownerUid: '',
+                name: clampMinStr(acc.name, 2, 120, 'Campus Scout'),
+                location: clampMinStr(acc.location, 2, 120, 'UniNest Campus'),
+                specialty: clampMinStr(acc.specialty, 2, 200, 'Clearance & Campus Support'),
+                photo: cleanAvatar,
+                bio: clampStr(acc.bio || 'Verified UniNest Campus Scout.', 600),
+                maskedPhone: masked,
+                baseFee: sBase,
+                unlockFee: sPub,
+                jobsCompleted: nonNegNum(acc.jobsCompleted, 0),
+                active: acc.active !== false,
+                createdAt: serverTimestamp(),
+                updatedAt: serverTimestamp(),
+              });
+            });
+            counts.scouts += 1;
+          } else if (forceUpdate) {
+            parentOps.push((batch) => {
+              batch.update(doc(db, 'scouts', accId), {
+                name: clampMinStr(acc.name, 2, 120, 'Campus Scout'),
+                location: clampMinStr(acc.location, 2, 120, 'UniNest Campus'),
+                specialty: clampMinStr(acc.specialty, 2, 200, 'Clearance & Campus Support'),
+                photo: cleanAvatar,
+                bio: clampStr(acc.bio || 'Verified UniNest Campus Scout.', 600),
+                maskedPhone: masked,
+                baseFee: sBase,
+                unlockFee: sPub,
+                jobsCompleted: nonNegNum(acc.jobsCompleted, 0),
+                active: acc.active !== false,
+                updatedAt: serverTimestamp(),
+              });
+            });
+            counts.scouts += 1;
+          }
+
+          if ((!existingScoutIds.has(accId) || forceUpdate) && !phone.includes('•••') && !phone.includes('***')) {
+            const digits = String(acc.whatsapp || phone).replace(/\D/g, '');
+            const wa = clampMinStr(digits, 6, 30, '2349039847154');
+            parentOps.push((batch) => {
+              batch.set(doc(db, 'scouts', accId, 'private', 'contact'), {
+                id: 'contact',
+                phone,
+                whatsapp: wa,
+                updatedAt: serverTimestamp(),
+              });
             });
           }
-          for (const tx of acc.history || []) {
-            const txId = sanitizeId(tx.id);
+        }
+      }
+
+      // 3. Project Helpers + Private Contact
+      stage = 'prepare_project_helpers';
+      const helpersList = Array.isArray(siteState?.projectHelpers) ? siteState.projectHelpers : [];
+      for (const h of helpersList) {
+        const hid = sanitizeId(h.id);
+        const phone = clampMinStr(h.phone, 6, 40, '+234 903 984 7154');
+        const masked = clampMinStr(phone.length >= 8 ? `${phone.slice(0, 8)} ••• ••${phone.slice(-2)}` : '+234 *** ****', 4, 40, '+234 *** ****');
+        const hBase = posNum(h.baseFee, 5000);
+        const hPub = posNum(h.unlockFee, Math.round(hBase * 1.10));
+
+        const cleanHelperPhoto = clampStr(sanitizeMediaUrl(h.photo), 250000);
+        if (!existingHelperIds.has(hid)) {
+          parentOps.push((batch) => {
+            batch.set(doc(db, 'project_helpers', hid), {
+              id: hid,
+              ownerUid: '',
+              name: clampMinStr(h.name, 2, 120, 'Project Helper'),
+              specialty: clampMinStr(h.specialty, 2, 200, 'Academic Research'),
+              campus: clampMinStr(h.campus, 2, 120, 'Nigerian University'),
+              photo: cleanHelperPhoto,
+              bio: clampStr(h.bio || '', 600),
+              maskedPhone: masked,
+              baseFee: hBase,
+              unlockFee: hPub,
+              active: h.active !== false,
+              createdAt: serverTimestamp(),
+              updatedAt: serverTimestamp(),
+            });
+          });
+          counts.helpers += 1;
+        } else if (forceUpdate) {
+          parentOps.push((batch) => {
+            batch.update(doc(db, 'project_helpers', hid), {
+              name: clampMinStr(h.name, 2, 120, 'Project Helper'),
+              specialty: clampMinStr(h.specialty, 2, 200, 'Academic Research'),
+              campus: clampMinStr(h.campus, 2, 120, 'Nigerian University'),
+              photo: cleanHelperPhoto,
+              bio: clampStr(h.bio || '', 600),
+              maskedPhone: masked,
+              baseFee: hBase,
+              unlockFee: hPub,
+              active: h.active !== false,
+              updatedAt: serverTimestamp(),
+            });
+          });
+          counts.helpers += 1;
+        }
+
+        if ((!existingHelperIds.has(hid) || forceUpdate) && !phone.includes('•••') && !phone.includes('***')) {
+          const digits = String(h.whatsapp || phone).replace(/\D/g, '');
+          const wa = clampMinStr(digits, 6, 30, '2349039847154');
+          const mail = clampMinStr(h.email, 3, 150, 'academicdesk@uninestnigeria.com');
+          parentOps.push((batch) => {
+            batch.set(doc(db, 'project_helpers', hid, 'private', 'contact'), {
+              id: 'contact',
+              phone,
+              whatsapp: wa,
+              email: mail,
+              updatedAt: serverTimestamp(),
+            });
+          });
+        }
+      }
+
+      // Commit parent entities BEFORE children so firestore.rules exists() checks succeed
+      if (parentOps.length > 0) {
+        stage = 'commit_parent_entities';
+        await commitChunked(parentOps);
+      }
+
+      // 4. Child Collections & Transactions
+      stage = 'prepare_child_entities';
+      const childOps: BatchOp[] = [];
+      const validCategories = new Set(['Food', 'Cakes', 'Gadgets', 'Tailors & Cloths', 'Shoes']);
+
+      // Products
+      for (const p of siteState?.products || []) {
+        const pid = sanitizeId(p.id);
+        const vid = sanitizeId(p.vendorId);
+        if (!knownVendorIds.has(vid)) continue;
+        const cat = validCategories.has(String(p.category || '')) ? p.category : 'Food';
+        const cleanProdImage = clampStr(sanitizeMediaUrl(p.image), 250000);
+        if (!existingProductIds.has(pid)) {
+          childOps.push((batch) => {
+            batch.set(doc(db, 'products', pid), {
+              id: pid,
+              vendorId: vid,
+              vendorOwnerUid: clampStr(p.vendorOwnerUid || '', 128),
+              title: clampMinStr(p.title, 2, 140, 'Campus Product'),
+              category: cat,
+              vendorPrice: posNum(p.vendorPrice, 500),
+              price: posNum(p.price, 550),
+              image: cleanProdImage,
+              description: clampStr(p.description || '', 600),
+              status: p.status === 'removed' ? 'removed' : 'published',
+              createdAt: serverTimestamp(),
+              updatedAt: serverTimestamp(),
+            });
+          });
+          counts.products += 1;
+        } else if (forceUpdate) {
+          childOps.push((batch) => {
+            batch.update(doc(db, 'products', pid), {
+              title: clampMinStr(p.title, 2, 140, 'Campus Product'),
+              category: cat,
+              vendorPrice: posNum(p.vendorPrice, 500),
+              price: posNum(p.price, 550),
+              image: cleanProdImage,
+              description: clampStr(p.description || '', 600),
+              status: p.status === 'removed' ? 'removed' : 'published',
+              updatedAt: serverTimestamp(),
+            });
+          });
+          counts.products += 1;
+        }
+      }
+
+      // Scout Reviews & Ledger (allow update: if false -> only create missing)
+      stage = 'read_scout_subcollections';
+      for (const acc of accountsList) {
+        if (acc.role !== 'scout') continue;
+        const accId = sanitizeId(acc.id);
+        const [exLedgerSnap, exRevSnap] = await Promise.all([
+          getDocs(collection(db, 'scouts', accId, 'ledger')),
+          getDocs(collection(db, 'scouts', accId, 'reviews')),
+        ]);
+        const exLedgerIds = new Set(exLedgerSnap.docs.map((d) => d.id));
+        const exRevIds = new Set(exRevSnap.docs.map((d) => d.id));
+
+        for (const tx of acc.history || []) {
+          const txId = sanitizeId(tx.id);
+          if (exLedgerIds.has(txId)) continue;
+          childOps.push((batch) => {
             batch.set(doc(db, 'scouts', accId, 'ledger', txId), {
               id: txId,
               scoutId: accId,
@@ -728,136 +1013,251 @@ class UniNestFirebaseEngine {
               type: tx.type === 'debit' ? 'debit' : 'credit',
               createdAt: serverTimestamp(),
             });
-          }
+          });
         }
-      }
 
-      // Products
-      for (const p of defaultState.products || []) {
-        const pid = sanitizeId(p.id);
-        batch.set(doc(db, 'products', pid), {
-          id: pid,
-          vendorId: sanitizeId(p.vendorId),
-          vendorOwnerUid: '',
-          title: clampStr(p.title, 140, 'Product'),
-          category: p.category || 'Food',
-          vendorPrice: posNum(p.vendorPrice, 500),
-          price: posNum(p.price, 550),
-          image: clampStr(p.image || '/images/market_phone_gadget_1795463098991.jpg', 250000),
-          description: clampStr(p.description || '', 600),
-          status: p.status === 'removed' ? 'removed' : 'published',
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
-      }
-
-      // Project Helpers
-      for (const h of defaultState.projectHelpers || []) {
-        const hid = sanitizeId(h.id);
-        const phone = clampStr(h.phone || '+234 903 984 7154', 40);
-        const masked = phone.length >= 8 ? `${phone.slice(0, 8)} ••• ••${phone.slice(-2)}` : '+234 *** ****';
-        batch.set(doc(db, 'project_helpers', hid), {
-          id: hid,
-          ownerUid: '',
-          name: clampStr(h.name, 120, 'Project Helper'),
-          specialty: clampStr(h.specialty, 200, 'Academic Research'),
-          campus: clampStr(h.campus, 120, 'Nigerian University'),
-          photo: clampStr(h.photo || '/images/uninest_brand_rep_1789411622796.jpg', 250000),
-          bio: clampStr(h.bio || '', 600),
-          maskedPhone: masked,
-          unlockFee: posNum(h.unlockFee, 5000),
-          active: h.active !== false,
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
-        batch.set(doc(db, 'project_helpers', hid, 'private', 'contact'), {
-          id: 'contact',
-          phone,
-          whatsapp: clampStr(String(h.whatsapp || phone).replace(/\D/g, '') || '2349039847154', 30),
-          email: clampStr(h.email || 'academicdesk@uninestnigeria.com', 150),
-          updatedAt: serverTimestamp(),
-        });
-        for (const r of h.reviews || []) {
-          const rid = sanitizeId(r.id);
-          batch.set(doc(db, 'project_helpers', hid, 'reviews', rid), {
-            id: rid,
-            targetId: hid,
-            authorUid: auth.currentUser.uid,
-            author: clampStr(r.author, 80, 'Student'),
-            rating: Math.min(5, Math.max(1, Number(r.rating || 5))),
-            text: clampStr(r.text, 1000, 'Verified guidance.'),
-            dateLabel: clampStr(r.date || 'Nov 2026', 40),
-            createdAt: serverTimestamp(),
+        for (const r of acc.reviews || []) {
+          const revId = sanitizeId(r.id);
+          if (exRevIds.has(revId)) continue;
+          childOps.push((batch) => {
+            batch.set(doc(db, 'scouts', accId, 'reviews', revId), {
+              id: revId,
+              targetId: accId,
+              authorUid: auth.currentUser!.uid,
+              author: clampStr(r.author, 80, 'Student'),
+              rating: Math.min(5, Math.max(1, Number(r.rating || 5))),
+              text: clampStr(r.text, 1000, 'Verified guide.'),
+              dateLabel: clampStr(r.date || 'Nov 2026', 40),
+              createdAt: serverTimestamp(),
+            });
           });
         }
       }
 
-      // Withdrawals
-      for (const w of defaultState.withdrawals || []) {
+      // Project Helper Reviews (allow update: if false -> only create missing)
+      for (const h of helpersList) {
+        const hid = sanitizeId(h.id);
+        const exRevSnap = await getDocs(collection(db, 'project_helpers', hid, 'reviews'));
+        const exRevIds = new Set(exRevSnap.docs.map((d) => d.id));
+        for (const r of h.reviews || []) {
+          const rid = sanitizeId(r.id);
+          if (exRevIds.has(rid)) continue;
+          childOps.push((batch) => {
+            batch.set(doc(db, 'project_helpers', hid, 'reviews', rid), {
+              id: rid,
+              targetId: hid,
+              authorUid: auth.currentUser!.uid,
+              author: clampStr(r.author, 80, 'Student'),
+              rating: Math.min(5, Math.max(1, Number(r.rating || 5))),
+              text: clampStr(r.text, 1000, 'Verified guidance.'),
+              dateLabel: clampStr(r.date || 'Nov 2026', 40),
+              createdAt: serverTimestamp(),
+            });
+          });
+        }
+      }
+
+      // Pending Withdrawals
+      for (const w of siteState?.withdrawals || []) {
         const wid = sanitizeId(w.id);
-        batch.set(doc(db, 'withdrawals', wid), {
-          id: wid,
-          requesterUid: auth.currentUser.uid,
-          vendorId: sanitizeId(w.vendorId),
-          vendorName: clampStr(w.vendorName, 120, 'Vendor'),
-          location: clampStr(w.location || '', 160),
-          amount: posNum(w.amount, 1000),
-          bank: clampStr(w.bank, 180, 'Bank Account'),
-          status: w.status || 'pending',
-          createdDateLabel: clampStr(w.createdAt || 'Today', 40),
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
+        const vid = sanitizeId(w.vendorId);
+        if (existingWithdrawalIds.has(wid) || !knownVendorIds.has(vid) || w.status !== 'pending') continue;
+        childOps.push((batch) => {
+          batch.set(doc(db, 'withdrawals', wid), {
+            id: wid,
+            requesterUid: auth.currentUser!.uid,
+            vendorId: vid,
+            vendorName: clampStr(w.vendorName, 120, 'Vendor'),
+            location: clampStr(w.location || '', 160),
+            amount: posNum(w.amount, 1000),
+            bank: clampStr(w.bank, 180, 'Bank Account'),
+            status: 'pending',
+            createdDateLabel: clampStr(w.createdAt || 'Today', 40),
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
         });
+        counts.extras += 1;
       }
 
-      // Scout Requests
-      for (const sr of defaultState.scoutRequests || []) {
+      // Scout Bookings
+      for (const sr of siteState?.scoutRequests || []) {
         const srid = sanitizeId(sr.id);
-        batch.set(doc(db, 'scout_bookings', srid), {
-          id: srid,
-          fresherUid: auth.currentUser.uid,
-          fresherName: clampStr(sr.fresherName, 120, 'Fresher'),
-          phone: clampStr(sr.phone, 40, '08000000000'),
-          university: clampStr(sr.university, 120, 'University'),
-          faculty: clampStr(sr.faculty, 160, '100L'),
-          task: clampStr(sr.task, 200, 'Campus Clearance'),
-          preferredDate: clampStr(sr.preferredDate, 80, 'Morning'),
-          notes: clampStr(sr.notes || '', 500),
-          paymentRef: clampStr(sr.paymentRef, 160, 'UBA Transfer'),
-          amount: posNum(sr.amount, 3000),
-          assignedScoutId: sr.assignedScoutId ? sanitizeId(sr.assignedScoutId) : '',
-          assignedScoutOwnerUid: '',
-          paymentStatus: sr.status === 'paid_pending' ? 'pending_confirmation' : 'confirmed',
-          status: sr.status || 'pending_confirmation',
-          createdDateLabel: clampStr(sr.createdAt || 'Today', 40),
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
+        if (existingBookingIds.has(srid)) continue;
+        childOps.push((batch) => {
+          batch.set(doc(db, 'scout_bookings', srid), {
+            id: srid,
+            fresherUid: auth.currentUser!.uid,
+            fresherName: clampStr(sr.fresherName, 120, 'Fresher'),
+            phone: clampStr(sr.phone, 40, '08000000000'),
+            university: clampStr(sr.university, 120, 'University'),
+            faculty: clampStr(sr.faculty, 160, '100L'),
+            task: clampStr(sr.task, 200, 'Campus Clearance'),
+            preferredDate: clampStr(sr.preferredDate, 80, 'Morning'),
+            notes: clampStr(sr.notes || '', 500),
+            paymentRef: clampStr(sr.paymentRef, 160, 'UBA Transfer'),
+            amount: posNum(sr.amount, 3300),
+            partnerShare: nonNegNum(sr.partnerShare, 3000),
+            adminCommission: nonNegNum(sr.adminCommission, 300),
+            assignedScoutId: sr.assignedScoutId ? sanitizeId(sr.assignedScoutId) : '',
+            assignedScoutOwnerUid: clampStr(sr.assignedScoutOwnerUid || '', 128),
+            paymentStatus: sr.paymentStatus || (sr.status === 'paid_pending' ? 'pending_confirmation' : 'confirmed'),
+            status: sr.status || 'pending_confirmation',
+            createdDateLabel: clampStr(sr.createdAt || 'Today', 40),
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
         });
+        counts.extras += 1;
       }
 
-      await batch.commit();
-      return true;
+      // Pending Orders created offline before sync
+      for (const o of siteState?.orders || []) {
+        const oid = sanitizeId(o.id);
+        const vid = sanitizeId(o.vendorId);
+        if (existingOrderIds.has(oid) || !knownVendorIds.has(vid)) continue;
+        if ((o.paymentStatus || 'pending_confirmation') !== 'pending_confirmation') continue;
+        childOps.push((batch) => {
+          batch.set(doc(db, 'orders', oid), {
+            id: oid,
+            batchId: clampStr(o.batchId || '', 128),
+            buyerUid: auth.currentUser!.uid,
+            productId: sanitizeId(o.productId || 'prod_item'),
+            productTitle: clampStr(o.productTitle, strMax('Order', 'productTitle', 140), 'Product'),
+            vendorId: vid,
+            vendorName: clampStr(o.vendorName, 120, 'UniNest Vendor'),
+            vendorOwnerUid: clampStr(o.vendorOwnerUid || '', 128),
+            qty: posNum(o.qty, 1),
+            total: posNum(o.total, 1),
+            vendorShare: nonNegNum(o.vendorShare, 0),
+            adminCommission: nonNegNum(o.adminCommission, 0),
+            customerName: clampStr(o.customerName, 120, 'Customer'),
+            customerPhone: clampStr(o.customerPhone, 40, '08000000000'),
+            customerLocation: clampStr(o.customerLocation, 200, 'Campus'),
+            deliveryWindow: clampStr(o.deliveryWindow, 80, '2 - 3 Days Delivery'),
+            paymentRef: clampStr(o.paymentRef, 160, 'Transfer'),
+            paymentStatus: 'pending_confirmation',
+            createdDateLabel: clampStr(o.createdAt || 'Today', 40),
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        });
+        counts.extras += 1;
+      }
+
+      // Pending Featured Requests created offline before sync
+      for (const f of siteState?.featuredPayments || []) {
+        const fid = sanitizeId(f.id);
+        const vid = sanitizeId(f.vendorId);
+        if (existingFeaturedIds.has(fid) || !knownVendorIds.has(vid)) continue;
+        if ((f.status || 'pending_confirmation') !== 'pending_confirmation') continue;
+        childOps.push((batch) => {
+          batch.set(doc(db, 'featured_requests', fid), {
+            id: fid,
+            requesterUid: auth.currentUser!.uid,
+            vendorId: vid,
+            vendorName: clampStr(f.vendorName, 120, 'Vendor'),
+            plan: clampStr(f.plan, 80, '7-Day Top Vendor'),
+            amount: posNum(f.amount, 3500),
+            method: clampStr(f.method, 80, 'UBA 2150445461 Transfer'),
+            paymentRef: clampStr(f.paymentRef || '', 160),
+            status: 'pending_confirmation',
+            dateLabel: clampStr(f.date || 'Today', 40),
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        });
+        counts.extras += 1;
+      }
+
+      // Pending Service Submissions created offline before sync
+      for (const s of siteState?.serviceSubmissions || []) {
+        const sid = sanitizeId(s.id);
+        if (existingSubmissionIds.has(sid) || (s.status || 'pending_review') !== 'pending_review') continue;
+        const assignedAdminRole =
+          s.serviceType === 'project-work'
+            ? 'project_helper_admin'
+            : s.serviceType === 'market-orders'
+              ? 'vendor_admin'
+              : 'scout_admin';
+        childOps.push((batch) => {
+          batch.set(doc(db, 'service_submissions', sid), {
+            id: sid,
+            submitterUid: auth.currentUser!.uid,
+            serviceType: s.serviceType || 'inquiry',
+            assignedAdminRole,
+            studentName: clampStr(s.studentName, 120, 'Student'),
+            phone: clampStr(s.phone, 40, '08000000000'),
+            school: clampStr(s.school, 120, 'Campus'),
+            departmentOrLevel: clampStr(s.departmentOrLevel || '', 160),
+            summary: clampStr(s.summary, 800, 'Submitted online.'),
+            status: 'pending_review',
+            createdDateLabel: clampStr(s.createdAt || 'Today', 40),
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        });
+        counts.extras += 1;
+      }
+
+      if (childOps.length > 0) {
+        stage = 'commit_child_entities';
+        await commitChunked(childOps);
+      }
+
+      return { synced: true, counts };
     } catch (err) {
-      handleFirestoreError(err, OperationType.WRITE, 'seed_initial_state');
+      this.seededThisSession = false;
+      handleFirestoreError(err, OperationType.WRITE, `sync_all_to_firebase:${stage}`);
+    }
+  }
+
+  // Idempotent Super Admin Seed if Firestore collections are empty or partial
+  public async seedDefaultDataIfEmpty(defaultState: any): Promise<boolean> {
+    if (this.seededThisSession || this.seedAttempts >= 2 || !auth.currentUser || !this.snapshot.user?.isAdmin) {
+      return false;
+    }
+    this.seededThisSession = true;
+    this.seedAttempts += 1;
+    try {
+      const res = await this.syncAllToFirebase(defaultState, { forceUpdate: false });
+      return Boolean(res && res.synced);
+    } catch (err) {
+      this.seededThisSession = false;
+      throw err;
     }
   }
 
   public async verifyPartnerCredentials(loginName: string, code: string) {
     if (!auth.currentUser) return null;
-    const hash = await sha256Hex(`${loginName.trim().toLowerCase()}:${code.trim()}`);
-    const path = `partner_auth/${hash}`;
-    try {
-      const snap = await getDoc(doc(db, 'partner_auth', hash));
-      return snap.exists() ? snap.data() : null;
-    } catch (err) {
-      handleFirestoreError(err, OperationType.GET, path);
+    const rawLogin = loginName.trim().toLowerCase();
+    const trimmedCode = code.trim();
+    const candidates = rawLogin === 'scoutadmin'
+      ? ['scoutadmin', 'scoutsadmin']
+      : rawLogin === 'scoutsadmin'
+        ? ['scoutsadmin', 'scoutadmin']
+        : [rawLogin];
+    for (const candidate of candidates) {
+      const hash = await sha256Hex(`${candidate}:${trimmedCode}`);
+      const path = `partner_auth/${hash}`;
+      try {
+        const snap = await getDoc(doc(db, 'partner_auth', hash));
+        if (snap.exists()) return snap.data();
+      } catch (err) {
+        handleFirestoreError(err, OperationType.GET, path);
+      }
     }
+    return null;
   }
 
   // ---------------- CUSTOMER SUBMISSIONS (ALL ENTER PENDING ADMIN CONFIRMATION) ----------------
   public async submitOrders(orders: any[]): Promise<void> {
     const u = auth.currentUser;
     if (!u) return;
+    if (this.snapshot.vendors.length === 0) {
+      const checkVendors = await getDocs(collection(db, 'vendors'));
+      if (checkVendors.empty) return;
+    }
     const batch = writeBatch(db);
     for (const o of orders) {
       const oid = sanitizeId(o.id);
@@ -899,6 +1299,8 @@ class UniNestFirebaseEngine {
     studentPhone: string;
     paymentRef: string;
     amount: number;
+    partnerShare?: number;
+    adminCommission?: number;
     createdDateLabel: string;
   }): Promise<void> {
     const u = auth.currentUser;
@@ -907,7 +1309,11 @@ class UniNestFirebaseEngine {
     const unlockId = `${u.uid}__${hid}`;
     const path = `helper_unlocks/${unlockId}`;
     const ref = doc(db, 'helper_unlocks', unlockId);
+    const split = splitTenPercentFee(payload.amount, payload.partnerShare);
+    const adminFee = payload.adminCommission !== undefined ? nonNegNum(payload.adminCommission, split.adminCommission) : split.adminCommission;
     try {
+      const helperSnap = await getDoc(doc(db, 'project_helpers', hid));
+      if (!helperSnap.exists()) return;
       const existingSnap = await getDoc(ref);
       if (existingSnap.exists()) {
         if (existingSnap.data().status === 'rejected') {
@@ -927,7 +1333,9 @@ class UniNestFirebaseEngine {
         studentName: clampStr(payload.studentName, 120, 'Student'),
         studentPhone: clampStr(payload.studentPhone, 40, '08000000000'),
         paymentRef: clampStr(payload.paymentRef, 160, 'Transfer'),
-        amount: posNum(payload.amount, 5000),
+        amount: split.total,
+        partnerShare: split.partnerShare,
+        adminCommission: adminFee,
         status: 'pending_confirmation',
         createdDateLabel: clampStr(payload.createdDateLabel || 'Today', 40),
         createdAt: serverTimestamp(),
@@ -948,6 +1356,8 @@ class UniNestFirebaseEngine {
     task: string;
     paymentRef: string;
     amount: number;
+    partnerShare?: number;
+    adminCommission?: number;
     bookingId: string;
     createdDateLabel: string;
   }): Promise<void> {
@@ -957,7 +1367,11 @@ class UniNestFirebaseEngine {
     const unlockId = `${u.uid}__${sid}`;
     const bid = sanitizeId(payload.bookingId);
     const unlockRef = doc(db, 'scout_unlocks', unlockId);
+    const split = splitTenPercentFee(payload.amount, payload.partnerShare);
+    const adminFee = payload.adminCommission !== undefined ? nonNegNum(payload.adminCommission, split.adminCommission) : split.adminCommission;
     try {
+      const scoutSnap = await getDoc(doc(db, 'scouts', sid));
+      if (!scoutSnap.exists()) return;
       const existingUnlock = await getDoc(unlockRef);
       const batch = writeBatch(db);
       if (existingUnlock.exists()) {
@@ -979,7 +1393,9 @@ class UniNestFirebaseEngine {
           studentPhone: clampStr(payload.studentPhone, 40, '08000000000'),
           task: clampStr(payload.task, 240, 'School Clearance'),
           paymentRef: clampStr(payload.paymentRef, 160, 'Transfer'),
-          amount: posNum(payload.amount, 3000),
+          amount: split.total,
+          partnerShare: split.partnerShare,
+          adminCommission: adminFee,
           status: 'pending_confirmation',
           createdDateLabel: clampStr(payload.createdDateLabel || 'Today', 40),
           createdAt: serverTimestamp(),
@@ -997,7 +1413,9 @@ class UniNestFirebaseEngine {
         preferredDate: 'Direct Schedule',
         notes: clampStr(payload.task, 500),
         paymentRef: clampStr(payload.paymentRef, 160, 'Transfer'),
-        amount: posNum(payload.amount, 3000),
+        amount: split.total,
+        partnerShare: split.partnerShare,
+        adminCommission: adminFee,
         assignedScoutId: sid,
         assignedScoutOwnerUid: clampStr(payload.scoutOwnerUid || '', 128),
         paymentStatus: 'pending_confirmation',
@@ -1017,6 +1435,8 @@ class UniNestFirebaseEngine {
     if (!u) return;
     const bid = sanitizeId(booking.id);
     const path = `scout_bookings/${bid}`;
+    const split = splitTenPercentFee(booking.amount || 3300, booking.partnerShare);
+    const adminFee = booking.adminCommission !== undefined ? nonNegNum(booking.adminCommission, split.adminCommission) : split.adminCommission;
     try {
       await setDoc(doc(db, 'scout_bookings', bid), {
         id: bid,
@@ -1029,7 +1449,9 @@ class UniNestFirebaseEngine {
         preferredDate: clampStr(booking.preferredDate, 80, 'Morning'),
         notes: clampStr(booking.notes || '', 500),
         paymentRef: clampStr(booking.paymentRef, 160, 'Transfer'),
-        amount: posNum(booking.amount, 3000),
+        amount: split.total,
+        partnerShare: split.partnerShare,
+        adminCommission: adminFee,
         assignedScoutId: '',
         assignedScoutOwnerUid: '',
         paymentStatus: 'pending_confirmation',
@@ -1255,50 +1677,181 @@ class UniNestFirebaseEngine {
     }
   }
 
-  public async confirmHelperUnlock(unlock: any, nextStatus: 'confirmed' | 'rejected'): Promise<void> {
+  public async confirmHelperUnlock(
+    unlock: any,
+    nextStatus: 'confirmed' | 'rejected',
+    helperAccount?: any
+  ): Promise<void> {
     if (!auth.currentUser) return;
     const uid = sanitizeId(unlock.id);
     const path = `helper_unlocks/${uid}`;
+    const batch = writeBatch(db);
+    batch.update(doc(db, 'helper_unlocks', uid), {
+      status: nextStatus,
+      updatedAt: serverTimestamp(),
+    });
+    if (nextStatus === 'confirmed') {
+      const split = splitTenPercentFee(unlock.amount || 5500, unlock.partnerShare);
+      const adminFee = unlock.adminCommission !== undefined ? nonNegNum(unlock.adminCommission, split.adminCommission) : split.adminCommission;
+      if (helperAccount && helperAccount.id && split.partnerShare > 0) {
+        const accId = sanitizeId(helperAccount.id);
+        const accSnap = await getDoc(doc(db, 'partner_accounts', accId));
+        if (accSnap.exists()) {
+          batch.update(doc(db, 'partner_accounts', accId), {
+            balance: increment(split.partnerShare),
+            updatedAt: serverTimestamp(),
+          });
+        }
+      }
+      if (adminFee > 0) {
+        batch.set(
+          doc(db, 'platform_stats', 'summary'),
+          {
+            id: 'summary',
+            vendorAdminBalance: increment(0),
+            helperAdminBalance: increment(adminFee),
+            totalConfirmedOrders: increment(0),
+            updatedAt: serverTimestamp(),
+          },
+          { merge: true }
+        );
+      }
+    }
     try {
-      await updateDoc(doc(db, 'helper_unlocks', uid), {
-        status: nextStatus,
-        updatedAt: serverTimestamp(),
-      });
+      await batch.commit();
     } catch (err) {
       handleFirestoreError(err, OperationType.UPDATE, path);
     }
   }
 
-  public async confirmScoutUnlock(unlock: any, nextStatus: 'confirmed' | 'rejected'): Promise<void> {
+  public async confirmScoutUnlock(
+    unlock: any,
+    nextStatus: 'confirmed' | 'rejected',
+    scoutAccount?: any,
+    linkedBooking?: any
+  ): Promise<void> {
     if (!auth.currentUser) return;
     const uid = sanitizeId(unlock.id);
     const path = `scout_unlocks/${uid}`;
-    try {
-      await updateDoc(doc(db, 'scout_unlocks', uid), {
-        status: nextStatus,
+    const batch = writeBatch(db);
+    batch.update(doc(db, 'scout_unlocks', uid), {
+      status: nextStatus,
+      updatedAt: serverTimestamp(),
+    });
+    if (nextStatus === 'confirmed' && unlock.scoutId) {
+      const sid = sanitizeId(unlock.scoutId);
+      const split = splitTenPercentFee(unlock.amount || 3300, unlock.partnerShare);
+      const adminFee = unlock.adminCommission !== undefined ? nonNegNum(unlock.adminCommission, split.adminCommission) : split.adminCommission;
+      const payout = split.partnerShare;
+      const nextBal = nonNegNum(scoutAccount?.balance, 0) + payout;
+      const txId = sanitizeId(`stx-ul-${uid}`, 120);
+      batch.update(doc(db, 'partner_accounts', sid), {
+        balance: increment(payout),
         updatedAt: serverTimestamp(),
       });
+      batch.set(doc(db, 'scouts', sid, 'ledger', txId), {
+        id: txId,
+        scoutId: sid,
+        dateLabel: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }),
+        amount: payout,
+        balanceAfter: nextBal,
+        channel: clampStr(unlock.paymentRef || 'UBA · 2150445461', 80, 'UBA · 2150445461'),
+        note: clampStr(`Base fee released (₦${payout.toLocaleString()} Scout · ₦${adminFee.toLocaleString()} Admin 10%) for ${unlock.studentName || 'Student'}`, 200, 'Scout Earnings'),
+        type: 'credit',
+        createdAt: serverTimestamp(),
+      });
+      if (adminFee > 0) {
+        batch.set(
+          doc(db, 'platform_stats', 'summary'),
+          {
+            id: 'summary',
+            vendorAdminBalance: increment(0),
+            scoutAdminBalance: increment(adminFee),
+            totalConfirmedOrders: increment(0),
+            updatedAt: serverTimestamp(),
+          },
+          { merge: true }
+        );
+      }
+      if (linkedBooking && linkedBooking.id) {
+        const bid = sanitizeId(linkedBooking.id);
+        batch.update(doc(db, 'scout_bookings', bid), {
+          paymentStatus: 'confirmed',
+          status: 'assigned',
+          assignedScoutId: sid,
+          assignedScoutOwnerUid: clampStr(scoutAccount?.ownerUid || '', 128),
+          updatedAt: serverTimestamp(),
+        });
+      }
+    }
+    try {
+      await batch.commit();
     } catch (err) {
       handleFirestoreError(err, OperationType.UPDATE, path);
     }
   }
 
-  public async confirmScoutBookingPayment(booking: any, nextStatus: 'confirmed' | 'rejected'): Promise<void> {
+  public async confirmScoutBookingPayment(
+    booking: any,
+    nextStatus: 'confirmed' | 'rejected',
+    scoutAccount?: any
+  ): Promise<void> {
     if (!auth.currentUser) return;
     const bid = sanitizeId(booking.id);
     const path = `scout_bookings/${bid}`;
+    const nextBookingStatus =
+      nextStatus === 'rejected'
+        ? 'rejected'
+        : booking.assignedScoutId
+          ? 'assigned'
+          : 'paid_pending';
+    const batch = writeBatch(db);
+    batch.update(doc(db, 'scout_bookings', bid), {
+      paymentStatus: nextStatus,
+      status: nextBookingStatus,
+      updatedAt: serverTimestamp(),
+    });
+    const isDirectUnlockBooking = String(booking.task || '').startsWith('Direct Scout Unlock');
+    const split = splitTenPercentFee(booking.amount || 3300, booking.partnerShare);
+    const adminFee = booking.adminCommission !== undefined ? nonNegNum(booking.adminCommission, split.adminCommission) : split.adminCommission;
+    if (nextStatus === 'confirmed' && !isDirectUnlockBooking) {
+      if (adminFee > 0) {
+        batch.set(
+          doc(db, 'platform_stats', 'summary'),
+          {
+            id: 'summary',
+            vendorAdminBalance: increment(0),
+            scoutAdminBalance: increment(adminFee),
+            totalConfirmedOrders: increment(0),
+            updatedAt: serverTimestamp(),
+          },
+          { merge: true }
+        );
+      }
+      if (booking.assignedScoutId && scoutAccount) {
+        const sid = sanitizeId(booking.assignedScoutId);
+        const payout = split.partnerShare;
+        const nextBal = nonNegNum(scoutAccount.balance, 0) + payout;
+        const txId = sanitizeId(`stx-bk-${bid}`, 120);
+        batch.update(doc(db, 'partner_accounts', sid), {
+          balance: increment(payout),
+          updatedAt: serverTimestamp(),
+        });
+        batch.set(doc(db, 'scouts', sid, 'ledger', txId), {
+          id: txId,
+          scoutId: sid,
+          dateLabel: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }),
+          amount: payout,
+          balanceAfter: nextBal,
+          channel: clampStr(booking.paymentRef || 'UBA · 2150445461', 80, 'UBA · 2150445461'),
+          note: clampStr(`Base fee released (₦${payout.toLocaleString()} Scout · ₦${adminFee.toLocaleString()} Admin 10%) for ${booking.fresherName || 'Fresher'}`, 200, 'Scout Earnings'),
+          type: 'credit',
+          createdAt: serverTimestamp(),
+        });
+      }
+    }
     try {
-      const nextBookingStatus =
-        nextStatus === 'rejected'
-          ? 'rejected'
-          : booking.assignedScoutId
-            ? 'assigned'
-            : 'paid_pending';
-      await updateDoc(doc(db, 'scout_bookings', bid), {
-        paymentStatus: nextStatus,
-        status: nextBookingStatus,
-        updatedAt: serverTimestamp(),
-      });
+      await batch.commit();
     } catch (err) {
       handleFirestoreError(err, OperationType.UPDATE, path);
     }
@@ -1320,13 +1873,14 @@ class UniNestFirebaseEngine {
     }
   }
 
-  public async completeScoutBooking(booking: any, scoutAccount: any): Promise<void> {
+  public async completeScoutBooking(booking: any, scoutAccount: any, shouldCreditPayout = true, shouldCreditAdmin = false): Promise<void> {
     if (!auth.currentUser) return;
     const bid = sanitizeId(booking.id);
     const sid = sanitizeId(scoutAccount.id);
-    const payout = 2500;
-    const nextBal = nonNegNum(scoutAccount.balance, 0) + payout;
-    const txId = sanitizeId(`stx-${Date.now()}`);
+    const split = splitTenPercentFee(booking.amount || 3300, booking.partnerShare);
+    const adminFee = booking.adminCommission !== undefined ? nonNegNum(booking.adminCommission, split.adminCommission) : split.adminCommission;
+    const payout = split.partnerShare;
+    const txId = sanitizeId(`stx-bk-${bid}`, 120);
     const batch = writeBatch(db);
     batch.update(doc(db, 'scout_bookings', bid), {
       status: 'completed',
@@ -1337,21 +1891,38 @@ class UniNestFirebaseEngine {
       jobsCompleted: increment(1),
       updatedAt: serverTimestamp(),
     });
-    batch.update(doc(db, 'partner_accounts', sid), {
-      balance: nextBal,
-      updatedAt: serverTimestamp(),
-    });
-    batch.set(doc(db, 'scouts', sid, 'ledger', txId), {
-      id: txId,
-      scoutId: sid,
-      dateLabel: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }),
-      amount: payout,
-      balanceAfter: nextBal,
-      channel: 'On-site Fresher Escort',
-      note: clampStr(`Completed clearance help for ${booking.fresherName}`, 200),
-      type: 'credit',
-      createdAt: serverTimestamp(),
-    });
+    const isDirectUnlockBooking = String(booking.task || '').startsWith('Direct Scout Unlock');
+    if (shouldCreditPayout && !isDirectUnlockBooking) {
+      const nextBal = nonNegNum(scoutAccount.balance, 0) + payout;
+      batch.update(doc(db, 'partner_accounts', sid), {
+        balance: increment(payout),
+        updatedAt: serverTimestamp(),
+      });
+      batch.set(doc(db, 'scouts', sid, 'ledger', txId), {
+        id: txId,
+        scoutId: sid,
+        dateLabel: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }),
+        amount: payout,
+        balanceAfter: nextBal,
+        channel: clampStr(booking.paymentRef || 'On-site Fresher Escort', 80, 'On-site Fresher Escort'),
+        note: clampStr(`Completed clearance help for ${booking.fresherName || 'Fresher'}`, 200, 'Completed clearance'),
+        type: 'credit',
+        createdAt: serverTimestamp(),
+      });
+      if (shouldCreditAdmin && adminFee > 0) {
+        batch.set(
+          doc(db, 'platform_stats', 'summary'),
+          {
+            id: 'summary',
+            vendorAdminBalance: increment(0),
+            scoutAdminBalance: increment(adminFee),
+            totalConfirmedOrders: increment(0),
+            updatedAt: serverTimestamp(),
+          },
+          { merge: true }
+        );
+      }
+    }
     try {
       await batch.commit();
     } catch (err) {
@@ -1386,7 +1957,7 @@ class UniNestFirebaseEngine {
         category: prod.category || 'Food',
         vendorPrice: posNum(prod.vendorPrice, 500),
         price: posNum(prod.price, 550),
-        image: clampStr(prod.image || '/images/market_phone_gadget_1795463098991.jpg', 250000),
+        image: clampStr(sanitizeMediaUrl(prod.image), 250000),
         description: clampStr(prod.description || '', 600),
         status: 'published',
         createdAt: serverTimestamp(),
@@ -1431,7 +2002,7 @@ class UniNestFirebaseEngine {
       university: clampStr(account.university || account.location, 120, 'Campus'),
       location: clampStr(account.location, 160, 'Campus'),
       shopTagline: clampStr(account.shopTagline || `Verified shop serving ${account.university}.`, 300),
-      avatar: clampStr(account.avatar || '/images/market_phone_gadget_1795463098991.jpg', 250000),
+      avatar: clampStr(sanitizeMediaUrl(account.avatar), 250000),
       isFeatured: false,
       featuredPlan: '',
       featuredUntil: '',
@@ -1448,7 +2019,7 @@ class UniNestFirebaseEngine {
       location: clampStr(account.location, 160),
       university: clampStr(account.university, 120),
       helperId: '',
-      avatar: clampStr(account.avatar || '/images/market_phone_gadget_1795463098991.jpg', 250000),
+      avatar: clampStr(sanitizeMediaUrl(account.avatar), 250000),
       balance: nonNegNum(account.balance, 0),
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
@@ -1474,7 +2045,8 @@ class UniNestFirebaseEngine {
   public async rotatePartnerCode(account: any, oldCode: string, newCode: string): Promise<void> {
     if (!auth.currentUser) return;
     const aid = sanitizeId(account.id);
-    const loginLower = String(account.loginName || '').trim().toLowerCase();
+    const rawLoginLower = String(account.loginName || '').trim().toLowerCase();
+    const loginLower = account.role === 'scout_admin' ? 'scoutadmin' : rawLoginLower;
     const trimmedNew = clampStr(newCode, 60);
     if (!loginLower || trimmedNew.length < 4) {
       throw new Error('Password / access code must be at least 4 characters.');
@@ -1486,17 +2058,28 @@ class UniNestFirebaseEngine {
         ? String(existingSnap.data().code || oldCode || '')
         : String(oldCode || '');
 
-      const oldHash = authoritativeOldCode
-        ? await sha256Hex(`${loginLower}:${authoritativeOldCode.trim()}`)
-        : '';
-      const passedOldHash = oldCode
-        ? await sha256Hex(`${loginLower}:${String(oldCode).trim()}`)
-        : '';
-      const newHash = await sha256Hex(`${loginLower}:${trimmedNew}`);
+      const loginVariants = account.role === 'scout_admin'
+        ? Array.from(new Set([loginLower, rawLoginLower, 'scoutadmin', 'scoutsadmin'].filter(Boolean)))
+        : [loginLower];
+
+      const newHashes = await Promise.all(loginVariants.map((l) => sha256Hex(`${l}:${trimmedNew}`)));
+      const newHashSet = new Set(newHashes);
+      const oldHashesToDelete = new Set<string>();
+      for (const l of loginVariants) {
+        if (authoritativeOldCode) {
+          const h = await sha256Hex(`${l}:${authoritativeOldCode.trim()}`);
+          if (!newHashSet.has(h)) oldHashesToDelete.add(h);
+        }
+        if (oldCode) {
+          const h = await sha256Hex(`${l}:${String(oldCode).trim()}`);
+          if (!newHashSet.has(h)) oldHashesToDelete.add(h);
+        }
+      }
 
       const batch = writeBatch(db);
       if (existingSnap.exists()) {
         batch.update(accRef, {
+          loginName: clampStr(loginLower, 60),
           code: trimmedNew,
           updatedAt: serverTimestamp(),
         });
@@ -1511,29 +2094,28 @@ class UniNestFirebaseEngine {
           location: clampStr(account.location || '', 160),
           university: clampStr(account.university || '', 120),
           helperId: clampStr(account.helperId || '', 128),
-          avatar: clampStr(account.avatar || '', 250000),
+          avatar: clampStr(sanitizeMediaUrl(account.avatar), 250000),
           balance: nonNegNum(account.balance, 0),
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
         });
       }
 
-      if (oldHash && oldHash !== newHash) {
-        batch.delete(doc(db, 'partner_auth', oldHash));
+      for (const delHash of oldHashesToDelete) {
+        batch.delete(doc(db, 'partner_auth', delHash));
       }
-      if (passedOldHash && passedOldHash !== oldHash && passedOldHash !== newHash) {
-        batch.delete(doc(db, 'partner_auth', passedOldHash));
+      for (const newHash of newHashes) {
+        batch.set(doc(db, 'partner_auth', newHash), {
+          id: newHash,
+          accountId: aid,
+          role: account.role,
+          name: clampStr(account.name, 120),
+          location: clampStr(account.location || '', 160),
+          university: clampStr(account.university || '', 120),
+          helperId: clampStr(account.helperId || '', 128),
+          updatedAt: serverTimestamp(),
+        });
       }
-      batch.set(doc(db, 'partner_auth', newHash), {
-        id: newHash,
-        accountId: aid,
-        role: account.role,
-        name: clampStr(account.name, 120),
-        location: clampStr(account.location || '', 160),
-        university: clampStr(account.university || '', 120),
-        helperId: clampStr(account.helperId || '', 128),
-        updatedAt: serverTimestamp(),
-      });
       await batch.commit();
     } catch (err) {
       handleFirestoreError(err, OperationType.UPDATE, `partner_accounts/${aid}`);
@@ -1556,7 +2138,8 @@ class UniNestFirebaseEngine {
       photo: clampStr(helper.photo, 250000),
       bio: clampStr(helper.bio, 600),
       maskedPhone: masked,
-      unlockFee: posNum(helper.unlockFee, 5000),
+      baseFee: posNum(helper.baseFee, 5000),
+      unlockFee: posNum(helper.unlockFee, 5500),
       active: true,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
@@ -1614,17 +2197,38 @@ class UniNestFirebaseEngine {
     }
   }
 
-  public async updateHelperProfile(helperId: string, specialty: string, bio: string): Promise<void> {
+  public async updateHelperProfile(helperId: string, specialty: string, bio: string, baseFee?: number, unlockFee?: number): Promise<void> {
     if (!auth.currentUser) return;
     const hid = sanitizeId(helperId);
+    const payload: Record<string, any> = {
+      specialty: clampStr(specialty, 200, 'Academic Research'),
+      bio: clampStr(bio, 600),
+      updatedAt: serverTimestamp(),
+    };
+    if (baseFee && baseFee > 0) {
+      payload.baseFee = posNum(baseFee, 5000);
+      payload.unlockFee = posNum(unlockFee, Math.round(baseFee * 1.10));
+    }
     try {
-      await updateDoc(doc(db, 'project_helpers', hid), {
-        specialty: clampStr(specialty, 200, 'Academic Research'),
-        bio: clampStr(bio, 600),
+      await updateDoc(doc(db, 'project_helpers', hid), payload);
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, `project_helpers/${hid}`);
+    }
+  }
+
+  public async updateScoutFee(scoutId: string, baseFee: number, unlockFee?: number): Promise<void> {
+    if (!auth.currentUser) return;
+    const sid = sanitizeId(scoutId);
+    const bFee = posNum(baseFee, 3000);
+    const pubFee = posNum(unlockFee, Math.round(bFee * 1.10));
+    try {
+      await updateDoc(doc(db, 'scouts', sid), {
+        baseFee: bFee,
+        unlockFee: pubFee,
         updatedAt: serverTimestamp(),
       });
     } catch (err) {
-      handleFirestoreError(err, OperationType.UPDATE, `project_helpers/${hid}`);
+      handleFirestoreError(err, OperationType.UPDATE, `scouts/${sid}`);
     }
   }
 
@@ -1643,7 +2247,8 @@ class UniNestFirebaseEngine {
       photo: clampStr(scout.avatar, 250000),
       bio: clampStr(scout.bio, 600),
       maskedPhone: masked,
-      unlockFee: posNum(scout.unlockFee, 3000),
+      baseFee: posNum(scout.baseFee, 3000),
+      unlockFee: posNum(scout.unlockFee, 3300),
       jobsCompleted: 0,
       active: true,
       createdAt: serverTimestamp(),

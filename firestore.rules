@@ -73,9 +73,11 @@ service cloud.firestore {
 
     function isValidPlatformStats(data) {
       return data.keys().hasAll(['id', 'vendorAdminBalance', 'totalConfirmedOrders', 'updatedAt']) &&
-        data.keys().hasOnly(['id', 'vendorAdminBalance', 'totalConfirmedOrders', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'vendorAdminBalance', 'scoutAdminBalance', 'helperAdminBalance', 'totalConfirmedOrders', 'updatedAt']) &&
         isValidId(data.id) &&
         isValidNonNegNumber(data.vendorAdminBalance) &&
+        (!('scoutAdminBalance' in data) || isValidNonNegNumber(data.scoutAdminBalance)) &&
+        (!('helperAdminBalance' in data) || isValidNonNegNumber(data.helperAdminBalance)) &&
         isValidNonNegNumber(data.totalConfirmedOrders) &&
         data.updatedAt is timestamp;
     }
@@ -107,7 +109,7 @@ service cloud.firestore {
         data.category in ['Food', 'Cakes', 'Gadgets', 'Tailors & Cloths', 'Shoes'] &&
         isValidPosNumber(data.vendorPrice) &&
         isValidPosNumber(data.price) &&
-        isValidString(data.image, 1, 250000) &&
+        isValidString(data.image, 0, 250000) &&
         isValidString(data.description, 0, 600) &&
         data.status in ['published', 'removed'] &&
         data.createdAt is timestamp &&
@@ -175,15 +177,16 @@ service cloud.firestore {
 
     function isValidProjectHelper(data) {
       return data.keys().hasAll(['id', 'name', 'specialty', 'campus', 'photo', 'bio', 'maskedPhone', 'unlockFee', 'active', 'createdAt', 'updatedAt']) &&
-        data.keys().hasOnly(['id', 'ownerUid', 'name', 'specialty', 'campus', 'photo', 'bio', 'maskedPhone', 'unlockFee', 'active', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'ownerUid', 'name', 'specialty', 'campus', 'photo', 'bio', 'maskedPhone', 'baseFee', 'unlockFee', 'active', 'createdAt', 'updatedAt']) &&
         isValidId(data.id) &&
         (!('ownerUid' in data) || isValidString(data.ownerUid, 0, 128)) &&
         isValidString(data.name, 2, 120) &&
         isValidString(data.specialty, 2, 200) &&
         isValidString(data.campus, 2, 120) &&
-        isValidString(data.photo, 1, 250000) &&
+        isValidString(data.photo, 0, 250000) &&
         isValidString(data.bio, 0, 600) &&
         isValidString(data.maskedPhone, 4, 40) &&
+        (!('baseFee' in data) || isValidPosNumber(data.baseFee)) &&
         isValidPosNumber(data.unlockFee) &&
         data.active is bool &&
         data.createdAt is timestamp &&
@@ -202,7 +205,7 @@ service cloud.firestore {
 
     function isValidHelperUnlock(data) {
       return data.keys().hasAll(['id', 'studentUid', 'helperId', 'helperName', 'studentName', 'studentPhone', 'paymentRef', 'amount', 'status', 'createdDateLabel', 'createdAt', 'updatedAt']) &&
-        data.keys().hasOnly(['id', 'studentUid', 'helperId', 'helperName', 'studentName', 'studentPhone', 'paymentRef', 'amount', 'status', 'createdDateLabel', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'studentUid', 'helperId', 'helperName', 'studentName', 'studentPhone', 'paymentRef', 'amount', 'partnerShare', 'adminCommission', 'status', 'createdDateLabel', 'createdAt', 'updatedAt']) &&
         isValidUnlockId(data.id) &&
         isValidId(data.studentUid) &&
         isValidId(data.helperId) &&
@@ -211,6 +214,8 @@ service cloud.firestore {
         isValidString(data.studentPhone, 6, 40) &&
         isValidString(data.paymentRef, 2, 160) &&
         isValidPosNumber(data.amount) &&
+        (!('partnerShare' in data) || isValidNonNegNumber(data.partnerShare)) &&
+        (!('adminCommission' in data) || isValidNonNegNumber(data.adminCommission)) &&
         data.status in ['pending_confirmation', 'confirmed', 'rejected'] &&
         isValidString(data.createdDateLabel, 1, 40) &&
         data.createdAt is timestamp &&
@@ -232,15 +237,16 @@ service cloud.firestore {
 
     function isValidCampusScout(data) {
       return data.keys().hasAll(['id', 'name', 'location', 'specialty', 'photo', 'bio', 'maskedPhone', 'unlockFee', 'jobsCompleted', 'active', 'createdAt', 'updatedAt']) &&
-        data.keys().hasOnly(['id', 'ownerUid', 'name', 'location', 'specialty', 'photo', 'bio', 'maskedPhone', 'unlockFee', 'jobsCompleted', 'active', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'ownerUid', 'name', 'location', 'specialty', 'photo', 'bio', 'maskedPhone', 'baseFee', 'unlockFee', 'jobsCompleted', 'active', 'createdAt', 'updatedAt']) &&
         isValidId(data.id) &&
         (!('ownerUid' in data) || isValidString(data.ownerUid, 0, 128)) &&
         isValidString(data.name, 2, 120) &&
         isValidString(data.location, 2, 120) &&
         isValidString(data.specialty, 2, 200) &&
-        isValidString(data.photo, 1, 250000) &&
+        isValidString(data.photo, 0, 250000) &&
         isValidString(data.bio, 0, 600) &&
         isValidString(data.maskedPhone, 4, 40) &&
+        (!('baseFee' in data) || isValidPosNumber(data.baseFee)) &&
         isValidPosNumber(data.unlockFee) &&
         isValidNonNegNumber(data.jobsCompleted) &&
         data.active is bool &&
@@ -259,7 +265,7 @@ service cloud.firestore {
 
     function isValidScoutUnlock(data) {
       return data.keys().hasAll(['id', 'studentUid', 'scoutId', 'scoutName', 'studentName', 'studentPhone', 'task', 'paymentRef', 'amount', 'status', 'createdDateLabel', 'createdAt', 'updatedAt']) &&
-        data.keys().hasOnly(['id', 'studentUid', 'scoutId', 'scoutName', 'studentName', 'studentPhone', 'task', 'paymentRef', 'amount', 'status', 'createdDateLabel', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'studentUid', 'scoutId', 'scoutName', 'studentName', 'studentPhone', 'task', 'paymentRef', 'amount', 'partnerShare', 'adminCommission', 'status', 'createdDateLabel', 'createdAt', 'updatedAt']) &&
         isValidUnlockId(data.id) &&
         isValidId(data.studentUid) &&
         isValidId(data.scoutId) &&
@@ -269,6 +275,8 @@ service cloud.firestore {
         isValidString(data.task, 2, 240) &&
         isValidString(data.paymentRef, 2, 160) &&
         isValidPosNumber(data.amount) &&
+        (!('partnerShare' in data) || isValidNonNegNumber(data.partnerShare)) &&
+        (!('adminCommission' in data) || isValidNonNegNumber(data.adminCommission)) &&
         data.status in ['pending_confirmation', 'confirmed', 'rejected'] &&
         isValidString(data.createdDateLabel, 1, 40) &&
         data.createdAt is timestamp &&
@@ -277,7 +285,7 @@ service cloud.firestore {
 
     function isValidScoutBooking(data) {
       return data.keys().hasAll(['id', 'fresherUid', 'fresherName', 'phone', 'university', 'faculty', 'task', 'preferredDate', 'paymentRef', 'amount', 'paymentStatus', 'status', 'createdDateLabel', 'createdAt', 'updatedAt']) &&
-        data.keys().hasOnly(['id', 'fresherUid', 'fresherName', 'phone', 'university', 'faculty', 'task', 'preferredDate', 'notes', 'paymentRef', 'amount', 'assignedScoutId', 'assignedScoutOwnerUid', 'paymentStatus', 'status', 'createdDateLabel', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'fresherUid', 'fresherName', 'phone', 'university', 'faculty', 'task', 'preferredDate', 'notes', 'paymentRef', 'amount', 'partnerShare', 'adminCommission', 'assignedScoutId', 'assignedScoutOwnerUid', 'paymentStatus', 'status', 'createdDateLabel', 'createdAt', 'updatedAt']) &&
         isValidId(data.id) &&
         isValidId(data.fresherUid) &&
         isValidString(data.fresherName, 2, 120) &&
@@ -289,6 +297,8 @@ service cloud.firestore {
         (!('notes' in data) || isValidString(data.notes, 0, 500)) &&
         isValidString(data.paymentRef, 2, 160) &&
         isValidPosNumber(data.amount) &&
+        (!('partnerShare' in data) || isValidNonNegNumber(data.partnerShare)) &&
+        (!('adminCommission' in data) || isValidNonNegNumber(data.adminCommission)) &&
         (!('assignedScoutId' in data) || isValidString(data.assignedScoutId, 0, 128)) &&
         (!('assignedScoutOwnerUid' in data) || isValidString(data.assignedScoutOwnerUid, 0, 128)) &&
         data.paymentStatus in ['pending_confirmation', 'confirmed', 'rejected'] &&
@@ -317,7 +327,7 @@ service cloud.firestore {
         data.keys().hasOnly(['id', 'ownerUid', 'role', 'name', 'loginName', 'code', 'location', 'university', 'helperId', 'avatar', 'balance', 'createdAt', 'updatedAt']) &&
         isValidId(data.id) &&
         (!('ownerUid' in data) || isValidString(data.ownerUid, 0, 128)) &&
-        data.role in ['vendor_admin', 'scout_admin', 'project_helper_admin', 'vendor', 'project_helper', 'scout'] &&
+        data.role in ['super_admin', 'vendor_admin', 'scout_admin', 'project_helper_admin', 'vendor', 'project_helper', 'scout'] &&
         isValidString(data.name, 2, 120) &&
         isValidString(data.loginName, 2, 60) &&
         isValidString(data.code, 4, 60) &&
@@ -335,7 +345,7 @@ service cloud.firestore {
         data.keys().hasOnly(['id', 'accountId', 'role', 'name', 'location', 'university', 'helperId', 'updatedAt']) &&
         isValidId(data.id) &&
         isValidId(data.accountId) &&
-        data.role in ['vendor_admin', 'scout_admin', 'project_helper_admin', 'vendor', 'project_helper', 'scout'] &&
+        data.role in ['super_admin', 'vendor_admin', 'scout_admin', 'project_helper_admin', 'vendor', 'project_helper', 'scout'] &&
         isValidString(data.name, 2, 120) &&
         (!('location' in data) || isValidString(data.location, 0, 160)) &&
         (!('university' in data) || isValidString(data.university, 0, 120)) &&
@@ -380,7 +390,7 @@ service cloud.firestore {
       allow create: if isAdmin() && isValidId(statId) && isValidPlatformStats(incoming()) && incoming().updatedAt == request.time;
       allow update: if isAdmin() && isValidId(statId) && isValidPlatformStats(incoming()) &&
         incoming().id == existing().id && incoming().updatedAt == request.time &&
-        incoming().diff(existing()).affectedKeys().hasOnly(['vendorAdminBalance', 'totalConfirmedOrders', 'updatedAt']);
+        incoming().diff(existing()).affectedKeys().hasOnly(['vendorAdminBalance', 'scoutAdminBalance', 'helperAdminBalance', 'totalConfirmedOrders', 'updatedAt']);
       allow delete: if isSuperAdmin() && isValidId(statId);
     }
 
@@ -497,7 +507,7 @@ service cloud.firestore {
       allow update: if isVerifiedUser() && isValidId(helperId) && isValidProjectHelper(incoming()) &&
         incoming().id == existing().id && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time && (
           isAdmin() ||
-          (existing().ownerUid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['specialty', 'bio', 'photo', 'updatedAt']))
+          (existing().ownerUid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['specialty', 'bio', 'photo', 'baseFee', 'unlockFee', 'updatedAt']))
         );
       allow delete: if isAdmin() && isValidId(helperId);
 
@@ -573,7 +583,7 @@ service cloud.firestore {
       allow update: if isVerifiedUser() && isValidId(scoutId) && isValidCampusScout(incoming()) &&
         incoming().id == existing().id && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time && (
           isAdmin() ||
-          (existing().ownerUid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['bio', 'specialty', 'photo', 'updatedAt']))
+          (existing().ownerUid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['bio', 'specialty', 'photo', 'baseFee', 'unlockFee', 'updatedAt']))
         );
       allow delete: if isAdmin() && isValidId(scoutId);
 
@@ -664,8 +674,7 @@ service cloud.firestore {
       );
       allow create: if isVerifiedUser() && isValidId(bookingId) && isValidScoutBooking(incoming()) &&
         incoming().fresherUid == request.auth.uid &&
-        incoming().paymentStatus == 'pending_confirmation' &&
-        incoming().status == 'pending_confirmation' &&
+        ((incoming().paymentStatus == 'pending_confirmation' && incoming().status == 'pending_confirmation') || isSuperAdmin()) &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time;
       allow update: if isVerifiedUser() && isValidId(bookingId) && isValidScoutBooking(incoming()) &&
@@ -689,13 +698,13 @@ service cloud.firestore {
       allow list: if isVerifiedUser() && (isSuperAdmin() || resource.data.ownerUid == request.auth.uid);
       allow create: if isAdmin() && isValidId(accountId) && isValidPartnerAccount(incoming()) &&
         incoming().createdAt == request.time && incoming().updatedAt == request.time && (
-          isSuperAdmin() || !(incoming().role in ['vendor_admin', 'scout_admin', 'project_helper_admin'])
+          isSuperAdmin() || (!(incoming().role in ['vendor_admin', 'scout_admin', 'project_helper_admin']) && incoming().role != 'super_admin')
         );
       allow update: if isVerifiedUser() && isValidId(accountId) && isValidPartnerAccount(incoming()) &&
         incoming().id == existing().id && incoming().role == existing().role &&
         incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time && (
           isSuperAdmin() ||
-          (isAdmin() && !(existing().role in ['vendor_admin', 'scout_admin', 'project_helper_admin'])) ||
+          (isAdmin() && !(existing().role in ['vendor_admin', 'scout_admin', 'project_helper_admin']) && existing().role != 'super_admin') ||
           (existing().ownerUid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['avatar', 'name', 'location', 'university', 'updatedAt']))
         );
       allow delete: if isSuperAdmin() && isValidId(accountId);
@@ -708,11 +717,11 @@ service cloud.firestore {
       allow create, update: if isValidId(authKey) && isValidPartnerAuthLookup(incoming()) &&
         incoming().updatedAt == request.time && (
           isSuperAdmin() ||
-          (isAdmin() && !(incoming().role in ['vendor_admin', 'scout_admin', 'project_helper_admin']))
+          (isAdmin() && !(incoming().role in ['vendor_admin', 'scout_admin', 'project_helper_admin']) && incoming().role != 'super_admin')
         );
       allow delete: if isValidId(authKey) && (
         isSuperAdmin() ||
-        (isAdmin() && !(existing().role in ['vendor_admin', 'scout_admin', 'project_helper_admin']))
+        (isAdmin() && !(existing().role in ['vendor_admin', 'scout_admin', 'project_helper_admin']) && existing().role != 'super_admin')
       );
     }
 

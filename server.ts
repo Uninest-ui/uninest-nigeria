@@ -82,16 +82,29 @@ async function startServer() {
   });
 
   if (!isProduction) {
-    const { createServer } = await import('vite');
-    const vite = await createServer({
-      server: { 
-        middlewareMode: true,
-        hmr: false,
-      },
-      appType: 'spa',
+    const vitePromise = import('vite').then(({ createServer }) =>
+      createServer({
+        server: {
+          middlewareMode: true,
+          hmr: false,
+          ws: false,
+        },
+        appType: 'spa',
+      })
+    );
+
+    vitePromise.catch((err) => {
+      console.error('Failed to initialize Vite middleware:', err);
     });
 
-    app.use(vite.middlewares);
+    app.use(async (req: Request, res: Response, next) => {
+      try {
+        const vite = await vitePromise;
+        vite.middlewares(req, res, next);
+      } catch (err) {
+        next(err);
+      }
+    });
   } else {
     app.use(express.static(path.resolve(__dirname, 'dist')));
     app.get('*', (_req: Request, res: Response) => {

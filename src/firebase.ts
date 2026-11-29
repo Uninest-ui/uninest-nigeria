@@ -1,10 +1,14 @@
 import { initializeApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, type User } from 'firebase/auth';
-import { getFirestore, doc, getDocFromServer } from 'firebase/firestore';
+import { initializeFirestore, doc, getDocFromServer } from 'firebase/firestore';
 import firebaseConfig from '../firebase-applet-config.json';
 
 const app = initializeApp(firebaseConfig);
-export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+export const db = initializeFirestore(
+  app,
+  { experimentalAutoDetectLongPolling: true },
+  firebaseConfig.firestoreDatabaseId
+);
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
@@ -67,40 +71,52 @@ export async function testConnection(): Promise<boolean> {
     return true;
   } catch (error) {
     if (error instanceof Error && error.message.includes('the client is offline')) {
-      console.error('Please check your Firebase configuration (Firestore offline).');
+      console.warn('Firestore connection check: client currently offline or unreachable.');
     }
     return false;
   }
 }
 
+let activeGoogleSignIn: Promise<User> | null = null;
+
 export async function signInWithGoogle(): Promise<User> {
-  try {
-    const cred = await signInWithPopup(auth, googleProvider);
-    return cred.user;
-  } catch (err: any) {
-    const code = err && typeof err.code === 'string' ? err.code : '';
-    const host = typeof window !== 'undefined' ? window.location.hostname : 'this domain';
-    if (code === 'auth/unauthorized-domain') {
-      throw new Error(`Add "${host}" under Authorized Domains in Firebase Authentication settings to enable Google Sign-In here.`);
-    }
-    if (code === 'auth/popup-blocked') {
-      throw new Error('Sign-in pop-up was blocked by your browser. Allow pop-ups for this site and try again.');
-    }
-    if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
-      throw new Error('Google sign-in window was closed before completing.');
-    }
-    if (code === 'auth/operation-not-allowed') {
-      throw new Error('Google Sign-In provider is disabled in Firebase Authentication settings.');
-    }
-    if (code === 'auth/network-request-failed') {
-      throw new Error('Network error while reaching Google Sign-In. Check your internet connection and retry.');
-    }
-    throw err;
+  if (activeGoogleSignIn) {
+    return activeGoogleSignIn;
   }
+  activeGoogleSignIn = (async () => {
+    try {
+      const cred = await signInWithPopup(auth, googleProvider);
+      return cred.user;
+    } catch (err: any) {
+      const code = err && typeof err.code === 'string' ? err.code : '';
+      const msg = err && typeof err.message === 'string' ? err.message : '';
+      const host = typeof window !== 'undefined' ? window.location.hostname : 'this domain';
+      if (code === 'auth/unauthorized-domain') {
+        throw new Error(`Add "${host}" under Authorized Domains in Firebase Authentication settings to enable Google Sign-In here.`);
+      }
+      if (code === 'auth/popup-blocked') {
+        throw new Error('Sign-in pop-up was blocked by your browser. Allow pop-ups for this site and try again.');
+      }
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        throw new Error('Google sign-in window was closed before completing.');
+      }
+      if (code === 'auth/operation-not-allowed') {
+        throw new Error('Google Sign-In provider is disabled in Firebase Authentication settings.');
+      }
+      if (code === 'auth/network-request-failed') {
+        throw new Error('Network error while reaching Google Sign-In. Check your internet connection and retry.');
+      }
+      if (code === 'auth/internal-error' || msg.includes('Pending promise was never set')) {
+        throw new Error('Google sign-in popup was interrupted. Please click once and complete the sign-in window.');
+      }
+      throw err;
+    } finally {
+      activeGoogleSignIn = null;
+    }
+  })();
+  return activeGoogleSignIn;
 }
 
 export async function signOutGoogle(): Promise<void> {
   await signOut(auth);
 }
-
-void testConnection();

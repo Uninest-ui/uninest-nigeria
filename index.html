@@ -6,6 +6,14 @@
   <title>UniNestNigeria • Save For Sign Out & Life After School</title>
   <meta name="description" content="UniNestNigeria - Save for sign out and get lots of gifts and money for life after school. Disciplined student target savings, project work, campus jobs, and lodge market orders.">
   <link rel="icon" type="image/png" href="/logo.png">
+  <script>
+    window.addEventListener('error', function(e) {
+      if (e && ((e.message === 'Script error.' && !e.filename && !e.lineno) || (e.filename && e.filename.indexOf('tawk.to') !== -1) || (e.message && e.message.indexOf('Tawk') !== -1))) {
+        e.stopImmediatePropagation();
+        e.preventDefault();
+      }
+    }, true);
+  </script>
   <script type="module" src="/src/uninestFirebase.ts"></script>
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
@@ -114,10 +122,25 @@
       touch-action: pan-y;
       will-change: transform;
     }
+    @keyframes viewFadeSlideIn {
+      0% {
+        opacity: 0;
+        transform: translateY(10px);
+      }
+      100% {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+    .view-page-enter {
+      animation: viewFadeSlideIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+      will-change: opacity, transform;
+    }
     @media (prefers-reduced-motion: reduce) {
       .flashcard-backdrop-enter,
       .flashcard-deck-enter,
-      .flashcard-dock-pop {
+      .flashcard-dock-pop,
+      .view-page-enter {
         animation: none !important;
       }
       #flashcard-track {
@@ -249,15 +272,39 @@
           </div>
         </div>
 
-        <!-- Image Column -->
+        <!-- Platform Highlights Column -->
         <div class="lg:col-span-5 relative">
-          <div class="relative rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl">
-            <div class="relative w-full h-96 sm:h-[460px] overflow-hidden bg-slate-950">
-              <img src="/images/nigerian_grad_student_1792091195512.jpg" alt="Radiant Nigerian female student celebrating graduation with cash and gift box" class="w-full h-full object-cover object-center">
+          <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl p-6 sm:p-7 space-y-5">
+            <div class="flex items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-4">
+              <div>
+                <p class="text-[11px] font-extrabold uppercase tracking-wider text-orange-500">UniNestNigeria Hub</p>
+                <h2 class="text-lg sm:text-xl font-black text-slate-950 dark:text-white mt-0.5">Student &amp; Campus Milestones</h2>
+              </div>
+              <span class="w-10 h-10 rounded-xl bg-orange-500/15 text-orange-500 flex items-center justify-center text-lg font-black shrink-0">🎓</span>
             </div>
-          </div>
-          <div class="mt-3 text-center text-xs text-slate-500 dark:text-slate-400">
-            <span>Authentic Nigerian student graduation milestone with UniNestNigeria</span>
+            <div class="space-y-3">
+              <div class="p-3.5 rounded-xl bg-orange-500/10 border border-orange-500/20 flex items-start gap-3">
+                <span class="text-lg shrink-0">💰</span>
+                <div>
+                  <p class="text-xs font-extrabold text-slate-950 dark:text-white">STS 70% Milestone Protection</p>
+                  <p class="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5">Build steady sign-out savings discipline for off-campus lodges, tuition, and graduation gifts.</p>
+                </div>
+              </div>
+              <div class="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-start gap-3">
+                <span class="text-lg shrink-0">🎓</span>
+                <div>
+                  <p class="text-xs font-extrabold text-slate-950 dark:text-white">Verified Project &amp; Data Helpers</p>
+                  <p class="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5">Connect with vetted thesis, SPSS, and Turnitin analysts with Admin-confirmed contact unlock.</p>
+                </div>
+              </div>
+              <div class="p-3.5 rounded-xl bg-sky-500/10 border border-sky-500/20 flex items-start gap-3">
+                <span class="text-lg shrink-0">🧭</span>
+                <div>
+                  <p class="text-xs font-extrabold text-slate-950 dark:text-white">Trusted Vendors &amp; Campus Scouts</p>
+                  <p class="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5">Shop campus essentials or book trusted fresher clearance guides with clear 10% escrow accounting.</p>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -751,19 +798,23 @@
           </div>
         </div>
 
-        <!-- 2x2 Featured Category Visual Grid -->
+        <!-- 2x2 Featured Category Icon Grid -->
         <div class="grid grid-cols-2 gap-2.5 w-full md:w-80 shrink-0 relative z-10">
-          <div class="rounded-xl overflow-hidden bg-white/15 border border-white/25 aspect-[4/3] shadow-sm">
-            <img src="/images/product_campus_food_1795638110492.jpg" alt="Campus Food Bowls" class="w-full h-full object-cover">
+          <div class="rounded-xl bg-white/15 border border-white/25 aspect-[4/3] shadow-sm p-3 flex flex-col items-center justify-center text-center backdrop-blur-xs">
+            <span class="text-2xl mb-1">🍲</span>
+            <span class="text-xs font-extrabold text-white">Food &amp; Cakes</span>
           </div>
-          <div class="rounded-xl overflow-hidden bg-white/15 border border-white/25 aspect-[4/3] shadow-sm">
-            <img src="/images/product_laptop_earpods_1795638110378.jpg" alt="Laptops Powerbanks and Earpods" class="w-full h-full object-cover">
+          <div class="rounded-xl bg-white/15 border border-white/25 aspect-[4/3] shadow-sm p-3 flex flex-col items-center justify-center text-center backdrop-blur-xs">
+            <span class="text-2xl mb-1">💻</span>
+            <span class="text-xs font-extrabold text-white">Gadgets</span>
           </div>
-          <div class="rounded-xl overflow-hidden bg-white/15 border border-white/25 aspect-[4/3] shadow-sm">
-            <img src="/images/product_tailor_wear_1795638111570.jpg" alt="Tailor Designed Outfits" class="w-full h-full object-cover">
+          <div class="rounded-xl bg-white/15 border border-white/25 aspect-[4/3] shadow-sm p-3 flex flex-col items-center justify-center text-center backdrop-blur-xs">
+            <span class="text-2xl mb-1">👔</span>
+            <span class="text-xs font-extrabold text-white">Tailors &amp; Cloths</span>
           </div>
-          <div class="rounded-xl overflow-hidden bg-white/15 border border-white/25 aspect-[4/3] shadow-sm">
-            <img src="/images/product_stylish_shoes_1795638112048.jpg" alt="Campus Shoes and Sneakers" class="w-full h-full object-cover">
+          <div class="rounded-xl bg-white/15 border border-white/25 aspect-[4/3] shadow-sm p-3 flex flex-col items-center justify-center text-center backdrop-blur-xs">
+            <span class="text-2xl mb-1">👟</span>
+            <span class="text-xs font-extrabold text-white">Shoes</span>
           </div>
         </div>
       </div>
@@ -924,34 +975,11 @@
             </button>
           </form>
 
-          <div class="mt-6 pt-4 border-t border-slate-200 dark:border-slate-800 space-y-3">
+          <div class="mt-6 pt-4 border-t border-slate-200 dark:border-slate-800">
             <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
               <span>Forgot password?</span>
               <a href="https://wa.me/2349039847154?text=Hello%20Customer%20Care%2C%20I%20forgot%20my%20Member%20%2F%20Partner%20Login%20password." target="_blank" rel="noopener noreferrer" class="font-bold text-orange-500 hover:underline">Send a message to Customer Care →</a>
             </div>
-            <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-2">
-              <div class="text-[11px]">
-                <span class="font-bold text-slate-800 dark:text-slate-200 block">Account Verification</span>
-                <span id="partner-google-status" class="text-slate-500 dark:text-slate-400">Sign in with Google for verified account access</span>
-              </div>
-              <button type="button" id="partner-google-btn" class="px-3 py-1.5 rounded-lg bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:bg-orange-500 hover:text-white text-[11px] font-bold transition cursor-pointer whitespace-nowrap">
-                Continue with Google
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <!-- SUPER ADMIN DEPARTMENT PASSWORD CONTROL (Visible ONLY to verified Super Admin) -->
-        <div id="super-admin-security-panel" class="hidden mt-6 rounded-2xl bg-white dark:bg-slate-900 border-2 border-indigo-500/40 shadow-xl p-6 space-y-4">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <span class="inline-block px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 text-[10px] font-extrabold uppercase tracking-wider">Super Admin Control</span>
-              <h2 class="text-lg font-black text-slate-950 dark:text-white mt-1">Department Admin Passwords &amp; Access</h2>
-              <p class="text-xs text-slate-500 dark:text-slate-400">Change any department admin password immediately if staff changes or someone is fired. Old passwords stop working across all devices right away.</p>
-            </div>
-          </div>
-          <div id="super-admin-security-list" class="space-y-3">
-            <!-- Rendered dynamically when Super Admin is signed in -->
           </div>
         </div>
       </div>
@@ -961,7 +989,8 @@
         <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
           <div class="flex items-center gap-4 min-w-0">
             <div class="relative shrink-0">
-              <img id="dash-user-avatar" src="/images/uninest_brand_rep_1789411622796.jpg" alt="Profile picture" class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl object-cover object-top border-2 border-orange-500/30 bg-slate-100 dark:bg-slate-800 shadow-sm">
+              <img id="dash-user-avatar" src="" alt="Profile picture" class="hidden w-14 h-14 sm:w-16 sm:h-16 rounded-2xl object-cover object-top border-2 border-orange-500/30 bg-slate-100 dark:bg-slate-800 shadow-sm">
+              <div id="dash-user-avatar-fallback" class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl border-2 border-orange-500/30 bg-slate-900 dark:bg-slate-800 text-white font-black text-lg flex items-center justify-center shadow-sm">UN</div>
               <label for="dash-avatar-file" title="Change profile picture" class="absolute -bottom-1.5 -right-1.5 w-7 h-7 rounded-full bg-orange-500 hover:bg-orange-600 text-white border-2 border-white dark:border-slate-900 flex items-center justify-center shadow-md cursor-pointer transition">
                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/>
@@ -981,7 +1010,7 @@
             </div>
           </div>
           <div class="flex flex-wrap items-center gap-2.5 shrink-0">
-            <button type="button" id="dash-super-admin-btn" class="hidden px-3.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition cursor-pointer whitespace-nowrap">Department Passwords</button>
+            <button type="button" id="dash-super-admin-btn" class="hidden px-3.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition cursor-pointer whitespace-nowrap">Super Admin Controls</button>
             <button type="button" id="dash-google-sync-btn" class="hidden px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 hover:border-orange-500 transition cursor-pointer whitespace-nowrap">Sign In with Google</button>
             <button type="button" id="dash-view-market-btn" data-switch-view="market" class="hidden px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 hover:border-orange-500 transition cursor-pointer whitespace-nowrap">View Market</button>
             <button type="button" id="dash-view-projects-btn" data-switch-view="projects" class="hidden px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 hover:border-emerald-500 transition cursor-pointer whitespace-nowrap">View Projects</button>
@@ -993,11 +1022,23 @@
         <div id="dash-super-admin-panel" class="hidden rounded-2xl bg-white dark:bg-slate-900 border-2 border-indigo-500/40 p-6 space-y-4">
           <div class="flex items-center justify-between gap-2">
             <div>
-              <h2 class="text-base font-black text-slate-950 dark:text-white">Super Admin: Change Department Admin Passwords</h2>
-              <p class="text-xs text-slate-500 dark:text-slate-400">Rotate login passwords for Vendor Admin, Scouts Admin, or Project Helper Admin anytime.</p>
+              <span class="inline-block px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 text-[10px] font-extrabold uppercase tracking-wider">Super Admin Control</span>
+              <h2 class="text-base font-black text-slate-950 dark:text-white mt-1">Super Admin Security &amp; Department Passwords</h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Manage Super Admin Google verification and rotate login passwords for Vendor Admin, Scouts Admin, or Project Helper Admin anytime.</p>
             </div>
             <button type="button" id="dash-super-admin-close" class="px-3 py-1 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-bold cursor-pointer">Close</button>
           </div>
+
+          <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-2">
+            <div class="text-xs">
+              <span class="font-bold text-slate-800 dark:text-slate-200 block">Account Verification</span>
+              <span id="dash-google-status" class="text-slate-500 dark:text-slate-400">Sign in with Google for verified Super Admin access</span>
+            </div>
+            <button type="button" id="dash-google-account-btn" class="px-3.5 py-2 rounded-lg bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:bg-orange-500 hover:text-white text-xs font-bold transition cursor-pointer whitespace-nowrap">
+              Continue with Google
+            </button>
+          </div>
+
           <div id="dash-super-admin-list" class="space-y-3"></div>
         </div>
 
@@ -1404,8 +1445,12 @@
   <div id="market-buy-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-3 sm:p-4 bg-slate-950/75 backdrop-blur-sm transition-opacity duration-300">
     <div class="modal-card relative w-full max-w-lg max-h-[92vh] overflow-y-auto rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-6 transition-colors">
       <button id="buy-modal-close-btn" type="button" class="absolute top-4 right-4 z-10 w-8 h-8 rounded-full border border-slate-200 dark:border-slate-700 bg-white/95 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-orange-500 flex items-center justify-center transition cursor-pointer shadow-xs" aria-label="Close product modal">✕</button>
-      <div class="mb-4 rounded-xl overflow-hidden bg-slate-100 dark:bg-slate-800 aspect-[4/3]">
-        <img id="buy-product-image" src="/images/market_phone_gadget_1795463098991.jpg" alt="Selected product" class="w-full h-full object-cover object-center">
+      <div class="mb-4 rounded-xl overflow-hidden bg-slate-100 dark:bg-slate-800 aspect-[4/3] relative flex items-center justify-center">
+        <img id="buy-product-image" src="" alt="Selected product" class="hidden w-full h-full object-cover object-center">
+        <div id="buy-product-image-fallback" class="w-full h-full flex flex-col items-center justify-center gap-2 text-slate-500 dark:text-slate-400 p-4 text-center">
+          <span class="text-4xl">🛍️</span>
+          <span class="text-xs font-bold uppercase tracking-wider">Product Photo Not Uploaded</span>
+        </div>
       </div>
       <p class="text-xs font-bold text-orange-500">UniNest Marketplace</p>
       <h3 id="buy-product-title" class="font-serif text-xl sm:text-2xl font-bold text-slate-950 dark:text-white mt-0.5 pr-6">Product</h3>
@@ -1598,7 +1643,8 @@
       <button id="unlock-modal-close-btn" type="button" class="absolute top-4 right-4 w-8 h-8 rounded-full border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-emerald-500 flex items-center justify-center transition cursor-pointer" aria-label="Close unlock modal">✕</button>
       <p class="text-xs font-bold text-emerald-600 dark:text-emerald-400">Verified Helper Contact Unlock</p>
       <div class="flex items-center gap-3 mt-2 pr-8">
-        <img id="unlock-helper-photo" src="/images/uninest_brand_rep_1789411622796.jpg" alt="Helper portrait" class="w-12 h-12 rounded-xl object-cover object-top border border-slate-200 dark:border-slate-700 shrink-0">
+        <img id="unlock-helper-photo" src="" alt="Helper portrait" class="hidden w-12 h-12 rounded-xl object-cover object-top border border-slate-200 dark:border-slate-700 shrink-0">
+        <div id="unlock-helper-initials" class="w-12 h-12 rounded-xl bg-emerald-600 text-white font-black text-sm flex items-center justify-center border border-emerald-500/30 shrink-0">PH</div>
         <div class="min-w-0">
           <h3 id="unlock-helper-name" class="text-base sm:text-lg font-black text-slate-950 dark:text-white truncate">Project Helper</h3>
           <p id="unlock-helper-meta" class="text-xs text-slate-500 dark:text-slate-400 truncate">Campus · Specialty</p>
@@ -1608,7 +1654,7 @@
       <div class="mt-4 p-4 rounded-xl bg-slate-950 text-white border border-slate-800 space-y-2">
         <div class="flex items-center justify-between gap-2">
           <span class="text-[11px] font-semibold text-amber-300">Consultation &amp; Contact Unlock Fee</span>
-          <span id="unlock-helper-fee" class="font-mono tabular-nums text-lg font-black text-emerald-400">₦5,000</span>
+          <span id="unlock-helper-fee" class="font-mono tabular-nums text-lg font-black text-emerald-400">₦5,500</span>
         </div>
         <div class="pt-2 border-t border-white/10 flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -1649,7 +1695,8 @@
       <button id="scout-unlock-close-btn" type="button" class="absolute top-4 right-4 w-8 h-8 rounded-full border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-sky-500 flex items-center justify-center transition cursor-pointer" aria-label="Close scout unlock modal">✕</button>
       <p class="text-xs font-bold text-sky-600 dark:text-sky-400">Verified Campus Scout Unlock</p>
       <div class="flex items-center gap-3 mt-2 pr-8">
-        <img id="scout-unlock-photo" src="/images/uninest_brand_ambassador_1788917779386.jpg" alt="Scout portrait" class="w-12 h-12 rounded-xl object-cover object-top border border-slate-200 dark:border-slate-700 shrink-0">
+        <img id="scout-unlock-photo" src="" alt="Scout portrait" class="hidden w-12 h-12 rounded-xl object-cover object-top border border-slate-200 dark:border-slate-700 shrink-0">
+        <div id="scout-unlock-initials" class="w-12 h-12 rounded-xl bg-sky-600 text-white font-black text-sm flex items-center justify-center border border-sky-500/30 shrink-0">CS</div>
         <div class="min-w-0">
           <h3 id="scout-unlock-name" class="text-base sm:text-lg font-black text-slate-950 dark:text-white truncate">Campus Scout</h3>
           <p id="scout-unlock-meta" class="text-xs text-slate-500 dark:text-slate-400 truncate">Campus · Specialty</p>
@@ -1659,7 +1706,7 @@
       <div class="mt-4 p-4 rounded-xl bg-slate-950 text-white border border-slate-800 space-y-2">
         <div class="flex items-center justify-between gap-2">
           <span class="text-[11px] font-semibold text-amber-300">Fresher Clearance Escort &amp; Contact Fee</span>
-          <span id="scout-unlock-fee" class="font-mono tabular-nums text-lg font-black text-sky-400">₦3,000</span>
+          <span id="scout-unlock-fee" class="font-mono tabular-nums text-lg font-black text-sky-400">₦3,300</span>
         </div>
         <div class="pt-2 border-t border-white/10 flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -2241,7 +2288,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
       'campus-scout': {
         badge: 'Fresher Campus Support',
         title: 'Hire a Campus Scout',
-        subtitle: 'Book a trusted senior Campus Scout for school clearance, office queues & orientation. Pay ₦3,000 directly below.',
+        subtitle: 'Book a trusted senior Campus Scout for school clearance, office queues & orientation. Pay ₦3,300 directly below.',
         deptLabel: 'Faculty / Department (or Intended Course) *',
         deptPlaceholder: 'e.g., 100L Medicine, Computer Science, Law',
         onsitePayment: true,
@@ -2251,7 +2298,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
           <div class="p-3.5 rounded-xl bg-slate-950 text-white border border-slate-800 space-y-2">
             <div class="flex items-center justify-between gap-2">
               <span class="text-[11px] font-semibold text-sky-300">Campus Scout Booking &amp; Clearance Fee</span>
-              <span class="font-mono tabular-nums text-base font-black text-emerald-400">₦3,000</span>
+              <span class="font-mono tabular-nums text-base font-black text-emerald-400">₦3,300</span>
             </div>
             <div class="pt-2 border-t border-white/10 flex flex-wrap items-center justify-between gap-2">
               <div>
@@ -2408,7 +2455,9 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
             preferredDate,
             notes,
             paymentRef,
-            amount: 3000,
+            amount: 3300,
+            partnerShare: 3000,
+            adminCommission: 300,
             assignedScoutId: '',
             paymentStatus: 'pending_confirmation',
             status: 'pending_confirmation',
@@ -2426,7 +2475,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
               <p><strong>Fresher:</strong> ${safeModalHtml(data.name)} (${safeModalHtml(data.school)})</p>
               <p><strong>Help Requested:</strong> ${safeModalHtml(task)}</p>
               <p><strong>Preferred Window:</strong> ${safeModalHtml(preferredDate)}</p>
-              <p><strong>Amount Sent:</strong> <span class="font-mono font-bold text-emerald-600">₦3,000</span> (Ref: ${safeModalHtml(paymentRef)})</p>
+              <p><strong>Amount Sent:</strong> <span class="font-mono font-bold text-emerald-600">₦3,300</span> (Ref: ${safeModalHtml(paymentRef)})</p>
             `;
           }
           if (serviceReceiptBox) serviceReceiptBox.classList.remove('hidden');
@@ -2759,6 +2808,43 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
           .replace(/'/g, '&#39;');
       }
 
+      function isRealImageSrc(val) {
+        const s = String(val || '').trim();
+        return Boolean(s && !s.startsWith('/images/'));
+      }
+
+      function getInitials(name) {
+        const parts = String(name || 'UN').trim().split(/\s+/).filter(Boolean);
+        if (parts.length === 0) return 'UN';
+        if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+        return (parts[0][0] + parts[1][0]).toUpperCase();
+      }
+
+      function renderAvatarBoxHtml(src, name, boxCls, textCls) {
+        const safeName = escapeHtml(name || 'UniNest Partner');
+        if (isRealImageSrc(src)) {
+          return `<img src="${escapeHtml(src)}" alt="${safeName}" class="${boxCls} object-cover object-top">`;
+        }
+        return `<div aria-label="${safeName}" class="${boxCls} ${textCls || 'text-sm bg-slate-900'} text-white font-black flex items-center justify-center select-none">${escapeHtml(getInitials(name))}</div>`;
+      }
+
+      function renderProductMediaHtml(src, title, cat, compact) {
+        if (isRealImageSrc(src)) {
+          return `<img src="${escapeHtml(src)}" alt="${escapeHtml(title || 'Product')}" referrerPolicy="no-referrer" class="w-full h-full object-cover object-center">`;
+        }
+        const c = String(cat || '').toLowerCase();
+        const emoji = c.includes('food') ? '🍲' : c.includes('cake') ? '🎂' : c.includes('gadget') ? '💻' : c.includes('tailor') ? '👔' : c.includes('shoe') ? '👟' : '🛍️';
+        if (compact) {
+          return `<div class="w-full h-full flex items-center justify-center bg-slate-100 dark:bg-slate-800 text-lg">${emoji}</div>`;
+        }
+        return `
+          <div class="w-full h-full flex flex-col items-center justify-center gap-1.5 bg-gradient-to-br from-slate-100 to-slate-200/80 dark:from-slate-800 dark:to-slate-900 text-slate-600 dark:text-slate-300 p-4 text-center">
+            <span class="text-4xl">${emoji}</span>
+            <span class="text-[11px] font-bold uppercase tracking-wider">${escapeHtml(cat || 'Campus Market')}</span>
+          </div>
+        `;
+      }
+
       function generateCode(prefix) {
         const num = Math.floor(1000 + Math.random() * 9000);
         return `${prefix}-${num}`;
@@ -2767,42 +2853,39 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
       function getDefaultState() {
         return {
           accounts: [
-            { id: 'acc-scout-admin', role: 'scout_admin', name: 'Scouts Operations Admin', loginName: 'scoutsadmin', code: 'SCT-ADMIN-01', location: 'UniNest Campus Operations', avatar: '/images/uninest_brand_ambassador_1788917779386.jpg' },
-            { id: 'acc-vnd-admin', role: 'vendor_admin', name: 'General Market Vendor Admin', loginName: 'vendoradmin', code: 'VND-ADMIN-01', location: 'Market Operations', avatar: '/images/uninest_brand_rep_1789411622796.jpg' },
-            { id: 'acc-prj-admin', role: 'project_helper_admin', name: 'Academic Desk Admin', loginName: 'projectadmin', code: 'PRJ-ADMIN-01', location: 'Academic Operations', avatar: '/images/uninest_ndu_ambassador_1789306544034.jpg' },
-            { id: 'vnd-1', role: 'vendor', name: 'TechHub Gadgets Bayelsa', loginName: 'techhub', code: 'VND-2041', location: 'Amassoma / NDU Main Gate', university: 'Niger Delta University (NDU)', shopTagline: 'Laptops, 20,000mAh power banks, wireless earpods & student accessories.', isFeatured: true, featuredPlan: '30-Day Top Vendor', featuredUntil: 'Dec 2026', balance: 145000, avatar: '/images/product_laptop_earpods_1795638110378.jpg' },
-            { id: 'vnd-2', role: 'vendor', name: 'Aurea Tailors & Footwear', loginName: 'aureascents', code: 'VND-3189', location: 'Yenagoa / BMU Road', university: 'Bayelsa Medical Univ. (BMU)', shopTagline: 'Bespoke senator & Ankara outfits, crisp sneakers & leather boots.', isFeatured: false, featuredPlan: '', featuredUntil: '', balance: 82500, avatar: '/images/product_tailor_wear_1795638111570.jpg' },
-            { id: 'vnd-3', role: 'vendor', name: 'SweetCrumb Kitchen & Cakes', loginName: 'sweetcrumb', code: 'VND-5502', location: 'Otuoke / FUO Junction', university: 'Federal University Otuoke (FUO)', shopTagline: 'Hot Jollof & chicken campus bowls, custom birthday & sign-out cakes.', isFeatured: false, featuredPlan: '', featuredUntil: '', balance: 64000, avatar: '/images/product_campus_food_1795638110492.jpg' },
-            { id: 'ph-1', role: 'project_helper', helperId: 'helper-1', name: 'Chidinma Okafor (M.Sc)', loginName: 'chidinma', code: 'PRJ-1104', location: 'NDU / Amassoma', avatar: '/images/uninest_brand_rep_1789411622796.jpg' },
-            { id: 'ph-2', role: 'project_helper', helperId: 'helper-2', name: 'Tariq Bello (M.Sc Statistics)', loginName: 'tariq', code: 'PRJ-2290', location: 'UNILAG / Nationwide', avatar: '/images/uninest_brand_ambassador_1788917779386.jpg' },
+            { id: 'acc-super-admin', role: 'super_admin', name: 'UniNest Super Admin', loginName: 'superadmin', code: 'SUP-ADMIN-01', location: 'UniNest Headquarters', avatar: '' },
+            { id: 'acc-scout-admin', role: 'scout_admin', name: 'Scouts Operations Admin', loginName: 'scoutadmin', code: 'SCT-ADMIN-01', location: 'UniNest Campus Operations', avatar: '' },
+            { id: 'acc-vnd-admin', role: 'vendor_admin', name: 'General Market Vendor Admin', loginName: 'vendoradmin', code: 'VND-ADMIN-01', location: 'Market Operations', avatar: '' },
+            { id: 'acc-prj-admin', role: 'project_helper_admin', name: 'Academic Desk Admin', loginName: 'projectadmin', code: 'PRJ-ADMIN-01', location: 'Academic Operations', avatar: '' },
+            { id: 'vnd-1', role: 'vendor', name: 'TechHub Gadgets Bayelsa', loginName: 'techhub', code: 'VND-2041', location: 'Amassoma / NDU Main Gate', university: 'Niger Delta University (NDU)', shopTagline: 'Laptops, 20,000mAh power banks, wireless earpods & student accessories.', isFeatured: true, featuredPlan: '30-Day Top Vendor', featuredUntil: 'Dec 2026', balance: 0, avatar: '' },
+            { id: 'vnd-2', role: 'vendor', name: 'Aurea Tailors & Footwear', loginName: 'aureascents', code: 'VND-3189', location: 'Yenagoa / BMU Road', university: 'Bayelsa Medical Univ. (BMU)', shopTagline: 'Bespoke senator & Ankara outfits, crisp sneakers & leather boots.', isFeatured: false, featuredPlan: '', featuredUntil: '', balance: 0, avatar: '' },
+            { id: 'vnd-3', role: 'vendor', name: 'SweetCrumb Kitchen & Cakes', loginName: 'sweetcrumb', code: 'VND-5502', location: 'Otuoke / FUO Junction', university: 'Federal University Otuoke (FUO)', shopTagline: 'Hot Jollof & chicken campus bowls, custom birthday & sign-out cakes.', isFeatured: false, featuredPlan: '', featuredUntil: '', balance: 0, avatar: '' },
+            { id: 'ph-1', role: 'project_helper', helperId: 'helper-1', name: 'Chidinma Okafor (M.Sc)', loginName: 'chidinma', code: 'PRJ-1104', location: 'NDU / Amassoma', balance: 0, avatar: '' },
+            { id: 'ph-2', role: 'project_helper', helperId: 'helper-2', name: 'Tariq Bello (M.Sc Statistics)', loginName: 'tariq', code: 'PRJ-2290', location: 'UNILAG / Nationwide', balance: 0, avatar: '' },
+            { id: 'ph-3', role: 'project_helper', helperId: 'helper-3', name: 'Precious Amadi (B.Eng)', loginName: 'precious', code: 'PRJ-3310', location: 'BMU / Yenagoa', balance: 0, avatar: '' },
+            { id: 'ph-4', role: 'project_helper', helperId: 'helper-4', name: 'Daniel Eke (M.A)', loginName: 'daniel', code: 'PRJ-4418', location: 'FUO / Otuoke', balance: 0, avatar: '' },
             {
               id: 'sct-1', role: 'scout', name: 'Emeka Okafor (Campus Scout)', loginName: 'emeka', code: 'SCT-4410', location: 'Niger Delta University (NDU)',
               specialty: 'Admissions Screening, Faculty Clearance & Lodge Guide',
               bio: 'Final-year NDU senior helping freshers clear Admissions, Bursary, Library, and Faculty queues without delays or wrong stops.',
-              phone: '+234 806 512 4410', whatsapp: '2348065124410', unlockFee: 3000, active: true,
-              balance: 35000, jobsCompleted: 14, avatar: '/images/uninest_brand_ambassador_1788917779386.jpg',
+              phone: '+234 806 512 4410', whatsapp: '2348065124410', baseFee: 3000, unlockFee: 3300, active: true,
+              balance: 0, jobsCompleted: 0, avatar: '',
               reviews: [
                 { id: 'srev-1', author: 'Timi B.', rating: 5, text: 'Emeka walked me through my entire 100L Nursing clearance in one morning. Saved me two whole days!', date: 'Nov 2026' },
                 { id: 'srev-2', author: 'Precious E.', rating: 5, text: 'Very reliable and patient. Helped me inspect safe lodges near Main Gate too.', date: 'Oct 2026' }
               ],
-              history: [
-                { id: 'stx-102', date: '19 Nov 2026', amount: 15000, balanceAfter: 35000, channel: 'UBA · 2150445461', note: '5 Fresher Clearance Escorts Completed', type: 'credit' },
-                { id: 'stx-101', date: '08 Nov 2026', amount: 20000, balanceAfter: 20000, channel: 'UBA · 2150445461', note: 'Orientation & Faculty Queue Support Payout', type: 'credit' }
-              ]
+              history: []
             },
             {
               id: 'sct-2', role: 'scout', name: 'Blessing Taribo (Campus Scout)', loginName: 'blessing', code: 'SCT-7721', location: 'Bayelsa Medical Univ. (BMU)',
               specialty: 'Medical Clearance, Registry Queues & Orientation',
               bio: 'BMU senior guide assisting new medical & allied health freshers with registry verification, medical centre forms, and campus setup.',
-              phone: '+234 813 840 7721', whatsapp: '2348138407721', unlockFee: 3000, active: true,
-              balance: 28000, jobsCompleted: 11, avatar: '/images/uninest_brand_girl_1788917274127.jpg',
+              phone: '+234 813 840 7721', whatsapp: '2348138407721', baseFee: 3000, unlockFee: 3300, active: true,
+              balance: 0, jobsCompleted: 0, avatar: '',
               reviews: [
                 { id: 'srev-3', author: 'Adaeze N.', rating: 5, text: 'Made my BMU medical screening and registry sign-off stress-free on day one!', date: 'Nov 2026' }
               ],
-              history: [
-                { id: 'stx-202', date: '15 Nov 2026', amount: 12000, balanceAfter: 28000, channel: 'UBA · 2150445461', note: 'BMU Freshers Medical Centre Escort', type: 'credit' },
-                { id: 'stx-201', date: '03 Nov 2026', amount: 16000, balanceAfter: 16000, channel: 'UBA · 2150445461', note: 'Admissions Screening Week Payout', type: 'credit' }
-              ]
+              history: []
             }
           ],
           products: [
@@ -2813,7 +2896,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
               category: 'Food',
               vendorPrice: 4500,
               price: Math.round(4500 * 1.10),
-              image: '/images/product_campus_food_1795638110492.jpg',
+              image: '',
               description: 'Hot smokey Nigerian party jollof rice served with two spiced grilled chicken drumsticks, sweet dodo plantain, and fresh coleslaw.',
               status: 'published'
             },
@@ -2824,7 +2907,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
               category: 'Cakes',
               vendorPrice: 28000,
               price: Math.round(28000 * 1.10),
-              image: '/images/market_birthday_cake_1795463100629.jpg',
+              image: '',
               description: 'Freshly baked double-layer chocolate & vanilla buttercream birthday or sign-out celebration cake with custom lettering.',
               status: 'published'
             },
@@ -2835,7 +2918,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
               category: 'Gadgets',
               vendorPrice: 295000,
               price: Math.round(295000 * 1.10),
-              image: '/images/product_laptop_earpods_1795638110378.jpg',
+              image: '',
               description: 'Fast 14-inch Core i5 ultrabook laptop bundled with wireless noise-cancelling earpods for lectures and research.',
               status: 'published'
             },
@@ -2846,7 +2929,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
               category: 'Gadgets',
               vendorPrice: 34500,
               price: Math.round(34500 * 1.10),
-              image: '/images/market_phone_gadget_1795463098991.jpg',
+              image: '',
               description: 'High-capacity 20,000mAh fast-charging power bank paired with stereo wireless earpods and braided USB-C cable.',
               status: 'published'
             },
@@ -2857,7 +2940,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
               category: 'Tailors & Cloths',
               vendorPrice: 38000,
               price: Math.round(38000 * 1.10),
-              image: '/images/product_tailor_wear_1795638111570.jpg',
+              image: '',
               description: 'Custom tailor-fitted navy senator wear with fine embroidery and vibrant tailored Ankara casual campus shirt.',
               status: 'published'
             },
@@ -2868,60 +2951,29 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
               category: 'Shoes',
               vendorPrice: 31000,
               price: Math.round(31000 * 1.10),
-              image: '/images/product_stylish_shoes_1795638112048.jpg',
+              image: '',
               description: 'Minimalist white court sneakers and sleek black full-grain leather Chelsea boots crafted for everyday campus style.',
               status: 'published'
             }
           ],
-          withdrawals: [
-            { id: 'wd-1', vendorId: 'vnd-1', vendorName: 'TechHub Gadgets Bayelsa', location: 'Amassoma / NDU Main Gate', amount: 45000, bank: 'UBA - 2094817720 (TechHub Enterprises)', status: 'pending', createdAt: 'Today, 10:15 AM' },
-            { id: 'wd-2', vendorId: 'vnd-2', vendorName: 'Aurea Tailors & Footwear', location: 'Yenagoa / BMU Road', amount: 25000, bank: 'GTBank - 0419283711 (Aurea Fashion)', status: 'pending', createdAt: 'Yesterday, 4:30 PM' }
-          ],
-          scoutRequests: [
-            {
-              id: 'sr-101',
-              fresherName: 'Timiperesigha Bomo',
-              phone: '08064129908',
-              university: 'Niger Delta University (NDU)',
-              faculty: '100L Nursing Science',
-              task: 'Full Admission & School Clearance Guidance',
-              preferredDate: 'Monday Morning, 9:00 AM',
-              notes: 'Need guidance to Admissions Office & Medical Screening.',
-              paymentRef: 'Timi Bomo - UBA Transfer',
-              amount: 3000,
-              assignedScoutId: 'sct-1',
-              status: 'assigned',
-              createdAt: 'Today, 09:20 AM'
-            },
-            {
-              id: 'sr-102',
-              fresherName: 'Adaeze Nwosu',
-              phone: '08135528174',
-              university: 'Bayelsa Medical Univ. (BMU)',
-              faculty: '100L Medicine & Surgery',
-              task: 'Faculty / Department Office Registration & Queues',
-              preferredDate: 'Tuesday, 10:00 AM',
-              notes: 'First time in Yenagoa campus.',
-              paymentRef: 'Adaeze Nwosu - UBA',
-              amount: 3000,
-              assignedScoutId: '',
-              status: 'paid_pending',
-              createdAt: 'Yesterday'
-            }
-          ],
+          withdrawals: [],
+          scoutRequests: [],
           vendorAdminBalance: 0,
+          scoutAdminBalance: 0,
+          helperAdminBalance: 0,
           projectHelpers: [
             {
               id: 'helper-1',
               name: 'Chidinma Okafor (M.Sc)',
               specialty: 'Chapters 1–5 Thesis, Literature Review & Defense Coaching',
               campus: 'NDU / Amassoma',
-              photo: '/images/uninest_brand_rep_1789411622796.jpg',
+              photo: '',
               bio: '7+ years mentoring undergraduate and M.Sc students across Economics, Management & Social Sciences.',
               phone: '+234 803 412 8891',
               whatsapp: '2348034128891',
               email: 'chidinma.research@uninestnigeria.com',
-              unlockFee: 5000,
+              baseFee: 5000,
+              unlockFee: 5500,
               active: true,
               reviews: [
                 { id: 'rev-1', author: 'Ebiowei K.', rating: 5, text: 'Helped structure Chapters 1 to 3 cleanly and my supervisor approved on the first submission!', date: 'Nov 2026' },
@@ -2933,12 +2985,13 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
               name: 'Tariq Bello (M.Sc Statistics)',
               specialty: 'SPSS, Python, Excel Data Analysis & Questionnaire Modeling',
               campus: 'UNILAG / Nationwide',
-              photo: '/images/uninest_brand_ambassador_1788917779386.jpg',
+              photo: '',
               bio: 'Statistical analyst specializing in regression, ANOVA, Chi-Square & Chapter 4 data presentation.',
               phone: '+234 814 290 3342',
               whatsapp: '2348142903342',
               email: 'tariq.stats@uninestnigeria.com',
-              unlockFee: 5000,
+              baseFee: 5000,
+              unlockFee: 5500,
               active: true,
               reviews: [
                 { id: 'rev-3', author: 'Chinedu O.', rating: 5, text: 'Ran all my microbiology SPSS ANOVA tables and charts in under 48 hours with zero errors.', date: 'Nov 2026' }
@@ -2949,12 +3002,13 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
               name: 'Precious Amadi (B.Eng)',
               specialty: 'Engineering, Medical Sciences & Turnitin Similarity Reduction',
               campus: 'BMU / Yenagoa',
-              photo: '/images/uninest_brand_girl_1788917274127.jpg',
+              photo: '',
               bio: 'Helps medical, nursing, and engineering students refine methodology and pass Turnitin checks.',
               phone: '+234 706 883 1904',
               whatsapp: '2347068831904',
               email: 'precious.eng@uninestnigeria.com',
-              unlockFee: 5000,
+              baseFee: 5000,
+              unlockFee: 5500,
               active: true,
               reviews: [
                 { id: 'rev-4', author: 'Amara A.', rating: 5, text: 'Reduced my plagiarism similarity from 38% to 6% while keeping all technical citations intact.', date: 'Oct 2026' }
@@ -2965,12 +3019,13 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
               name: 'Daniel Eke (M.A)',
               specialty: 'Law, Political Science, Mass Comm & APA/MLA Formatting',
               campus: 'FUO / Otuoke',
-              photo: '/images/uninest_ndu_ambassador_1789306544034.jpg',
+              photo: '',
               bio: 'Specialist in qualitative humanities research, bibliography alignment & final binding prep.',
               phone: '+234 902 551 7418',
               whatsapp: '2349025517418',
               email: 'daniel.humanities@uninestnigeria.com',
-              unlockFee: 5000,
+              baseFee: 5000,
+              unlockFee: 5500,
               active: true,
               reviews: [
                 { id: 'rev-5', author: 'Keme D.', rating: 4, text: 'Very responsive on WhatsApp and thorough with APA 7th edition references.', date: 'Oct 2026' }
@@ -3005,46 +3060,88 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
           if (raw) {
             const parsed = JSON.parse(raw);
             if (parsed && Array.isArray(parsed.accounts) && Array.isArray(parsed.products) && Array.isArray(parsed.projectHelpers)) {
+              const noConfirmedScoutTx = Number(parsed.scoutAdminBalance || 0) === 0 && (!Array.isArray(parsed.scoutPayments) || parsed.scoutPayments.length === 0);
+              const noConfirmedVendorTx = Number(parsed.vendorAdminBalance || 0) === 0 && (!Array.isArray(parsed.orders) || parsed.orders.length === 0);
+              if (noConfirmedScoutTx && Array.isArray(parsed.scoutRequests)) {
+                parsed.scoutRequests = parsed.scoutRequests.filter(r => r && r.id !== 'sr-101' && r.id !== 'sr-102');
+              }
+              if (noConfirmedVendorTx && Array.isArray(parsed.withdrawals)) {
+                parsed.withdrawals = parsed.withdrawals.filter(w => w && w.id !== 'wd-1' && w.id !== 'wd-2');
+              }
+
               parsed.accounts = parsed.accounts.map(acc => {
                 const defAcc = defaults.accounts.find(d => d.id === acc.id);
                 const enriched = { ...acc };
-                if (!enriched.avatar) enriched.avatar = (defAcc && defAcc.avatar) || '/images/uninest_brand_rep_1789411622796.jpg';
+                enriched.avatar = isRealImageSrc(enriched.avatar) ? enriched.avatar : '';
                 if (enriched.role === 'vendor') {
                   if (!enriched.university) enriched.university = (defAcc && defAcc.university) || inferVendorUniversity(enriched.location);
                   if (!enriched.shopTagline) enriched.shopTagline = (defAcc && defAcc.shopTagline) || 'Verified UniNest Marketplace vendor shop.';
                   if (typeof enriched.isFeatured !== 'boolean') enriched.isFeatured = defAcc ? Boolean(defAcc.isFeatured) : false;
                   if (!enriched.featuredPlan) enriched.featuredPlan = (defAcc && defAcc.featuredPlan) || '';
                   if (!enriched.featuredUntil) enriched.featuredUntil = (defAcc && defAcc.featuredUntil) || '';
+                  if (noConfirmedVendorTx) {
+                    if ((enriched.id === 'vnd-1' && Number(enriched.balance) === 145000) ||
+                        (enriched.id === 'vnd-2' && Number(enriched.balance) === 82500) ||
+                        (enriched.id === 'vnd-3' && Number(enriched.balance) === 64000)) {
+                      enriched.balance = 0;
+                    }
+                  }
                 }
                 if (enriched.role === 'sts_admin') enriched.role = 'scout_admin';
                 if (enriched.role === 'sts_saver') enriched.role = 'scout';
+                if (enriched.role === 'scout_admin' && String(enriched.loginName || '').trim().toLowerCase() === 'scoutsadmin') {
+                  enriched.loginName = 'scoutadmin';
+                }
                 if (enriched.role === 'scout') {
+                  const seedTxIds = new Set(['stx-101', 'stx-102', 'stx-201', 'stx-202']);
                   if (!Array.isArray(enriched.history)) {
-                    enriched.history = (defAcc && defAcc.history) ? defAcc.history : (Number(enriched.balance || 0) > 0 ? [{ id: `stx-init-${enriched.id}`, date: 'Recent', amount: Number(enriched.balance || 0), balanceAfter: Number(enriched.balance || 0), channel: 'UBA · 2150445461', note: 'Verified Scout Balance', type: 'credit' }] : []);
+                    enriched.history = [];
+                  } else if (noConfirmedScoutTx) {
+                    enriched.history = enriched.history.filter(tx => tx && !seedTxIds.has(tx.id));
+                  }
+                  if (noConfirmedScoutTx && (
+                    (enriched.id === 'sct-1' && Number(enriched.balance) === 35000) ||
+                    (enriched.id === 'sct-2' && Number(enriched.balance) === 28000)
+                  )) {
+                    enriched.balance = 0;
+                    enriched.jobsCompleted = 0;
+                    enriched.history = [];
                   }
                   if (!enriched.phone) enriched.phone = (defAcc && defAcc.phone) || '+234 903 984 7154';
                   if (!enriched.whatsapp) enriched.whatsapp = (defAcc && defAcc.whatsapp) || String(enriched.phone || '2349039847154').replace(/\D/g, '');
                   if (!enriched.bio) enriched.bio = (defAcc && defAcc.bio) || 'Verified UniNest Campus Scout assisting freshers with admissions, faculty clearance, and lodge orientation.';
-                  if (!enriched.unlockFee) enriched.unlockFee = Number((defAcc && defAcc.unlockFee) || 3000);
+                  const rawUnlock = Number(enriched.unlockFee || (defAcc && defAcc.unlockFee) || 3300);
+                  const baseFee = Number(enriched.baseFee || (rawUnlock === 3000 ? 3000 : Math.round(rawUnlock / 1.10)) || 3000);
+                  enriched.baseFee = baseFee;
+                  enriched.unlockFee = Math.round(baseFee * 1.10);
                   if (typeof enriched.active !== 'boolean') enriched.active = true;
                   if (!Array.isArray(enriched.reviews)) enriched.reviews = (defAcc && defAcc.reviews) ? defAcc.reviews : [];
                 }
                 return enriched;
               });
+              defaults.accounts.forEach(defAcc => {
+                if (!parsed.accounts.some(a => a.id === defAcc.id) && ['super_admin', 'vendor_admin', 'scout_admin', 'project_helper_admin', 'project_helper'].includes(defAcc.role)) {
+                  parsed.accounts.unshift(defAcc);
+                }
+              });
               parsed.products = parsed.products.map(p => {
                 const priceNum = Number(p.price || 0);
                 const vendorPrice = typeof p.vendorPrice === 'number' && p.vendorPrice > 0 ? p.vendorPrice : Math.round(priceNum / 1.10);
                 const nextPrice = priceNum === Math.round(vendorPrice * 1.05) ? Math.round(vendorPrice * 1.10) : priceNum;
-                return { ...p, vendorPrice, price: nextPrice };
+                return { ...p, vendorPrice, price: nextPrice, image: isRealImageSrc(p.image) ? p.image : '' };
               });
               parsed.projectHelpers = parsed.projectHelpers.map(h => {
                 const defH = defaults.projectHelpers.find(d => d.id === h.id);
+                const rawUnlock = Number(h.unlockFee || (defH && defH.unlockFee) || 5500);
+                const baseFee = Number(h.baseFee || (rawUnlock === 5000 ? 5000 : Math.round(rawUnlock / 1.10)) || 5000);
                 return {
                   ...h,
+                  photo: isRealImageSrc(h.photo) ? h.photo : '',
                   phone: h.phone || (defH && defH.phone) || '+234 903 984 7154',
                   whatsapp: h.whatsapp || (defH && defH.whatsapp) || '2349039847154',
                   email: h.email || (defH && defH.email) || 'academicdesk@uninestnigeria.com',
-                  unlockFee: Number(h.unlockFee || (defH && defH.unlockFee) || 5000)
+                  baseFee,
+                  unlockFee: Math.round(baseFee * 1.10)
                 };
               });
               if (!Array.isArray(parsed.unlockedHelperIds)) parsed.unlockedHelperIds = [];
@@ -3052,9 +3149,11 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
               if (!Array.isArray(parsed.unlockedScoutIds)) parsed.unlockedScoutIds = [];
               if (!Array.isArray(parsed.scoutPayments)) parsed.scoutPayments = [];
               if (!Array.isArray(parsed.featuredPayments)) parsed.featuredPayments = [];
-              if (!Array.isArray(parsed.withdrawals)) parsed.withdrawals = defaults.withdrawals;
-              if (!Array.isArray(parsed.scoutRequests)) parsed.scoutRequests = defaults.scoutRequests;
+              if (!Array.isArray(parsed.withdrawals)) parsed.withdrawals = [];
+              if (!Array.isArray(parsed.scoutRequests)) parsed.scoutRequests = [];
               if (typeof parsed.vendorAdminBalance !== 'number') parsed.vendorAdminBalance = 0;
+              if (typeof parsed.scoutAdminBalance !== 'number') parsed.scoutAdminBalance = 0;
+              if (typeof parsed.helperAdminBalance !== 'number') parsed.helperAdminBalance = 0;
               if (!Array.isArray(parsed.orders)) parsed.orders = [];
               if (!Array.isArray(parsed.serviceSubmissions)) parsed.serviceSubmissions = [];
               if (!Array.isArray(parsed.cart)) parsed.cart = [];
@@ -3072,27 +3171,93 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
 
       let latestCloudSnap = null;
       let activeViewTimerRender = false;
+      let saSyncInFlight = false;
+      let saLastSyncSummary = '';
+
+      function isSuperAdminWebsiteSession() {
+        const sess = typeof getSessionAccount === 'function' ? getSessionAccount() : null;
+        return Boolean(sess && sess.role === 'super_admin');
+      }
+
+      async function runSuperAdminFirebaseSync(forceUpdate = true) {
+        const fb = window.UniNestFirebase;
+        if (!isSuperAdminWebsiteSession()) {
+          showToast('Super Admin Login Required', 'Log in as Super Admin on the website first before syncing to Firebase.');
+          return null;
+        }
+        const fbUser = latestCloudSnap?.user || fb?.snapshot?.user || null;
+        if (!fb || !fbUser || !fbUser.isAdmin) {
+          showToast('Google Verification Required', 'Click Continue with Google inside your Super Admin Dashboard first.');
+          return null;
+        }
+        if (saSyncInFlight) return null;
+        saSyncInFlight = true;
+        updateCloudUiBadges(latestCloudSnap);
+        try {
+          const res = await fb.syncAllToFirebase(state, { forceUpdate });
+          if (res && res.counts) {
+            const c = res.counts;
+            saLastSyncSummary = `Synced ${c.vendors} vendors, ${c.products} products, ${c.scouts} scouts, ${c.helpers} helpers, ${c.accounts} accounts${c.extras ? `, ${c.extras} bookings/orders` : ''}.`;
+          } else {
+            saLastSyncSummary = 'All website records synced to Firebase.';
+          }
+          showToast('Synced to Firebase!', saLastSyncSummary);
+          return res;
+        } catch (err) {
+          saLastSyncSummary = `Sync failed: ${(err && err.message) || 'Check permissions'}`;
+          showToast('Firebase Sync Error', (err && err.message) || 'Could not sync all website data to Firebase.');
+          return null;
+        } finally {
+          saSyncInFlight = false;
+          updateCloudUiBadges(latestCloudSnap);
+        }
+      }
+
       function updateCloudUiBadges(cloud) {
-        const partnerStatusEl = document.getElementById('partner-google-status');
-        const partnerGoogleBtn = document.getElementById('partner-google-btn');
+        const dashGoogleStatus = document.getElementById('dash-google-status');
+        const dashGoogleAccountBtn = document.getElementById('dash-google-account-btn');
         const dashSyncBtn = document.getElementById('dash-google-sync-btn');
         const adminSyncBanner = document.getElementById('dash-admin-sync-banner');
+        const saGoogleStatus = document.getElementById('sa-dash-google-status');
+        const saGoogleBtn = document.getElementById('sa-dash-google-btn');
+        const saSyncBtn = document.getElementById('sa-sync-all-btn');
+        const saSyncStatus = document.getElementById('sa-sync-all-status');
         const fbUser = cloud && cloud.user;
-        if (partnerStatusEl) {
-          partnerStatusEl.textContent = fbUser
+        const sess = typeof getSessionAccount === 'function' ? getSessionAccount() : null;
+        const isSuperAdminSession = Boolean(sess && sess.role === 'super_admin');
+        const isDeptAdminSession = Boolean(sess && ['vendor_admin', 'scout_admin', 'project_helper_admin'].includes(sess.role));
+        if (dashGoogleStatus) {
+          dashGoogleStatus.textContent = fbUser
             ? `Signed in: ${fbUser.email || fbUser.displayName}`
-            : 'Sign in with Google for verified account access';
+            : 'Sign in with Google for verified Super Admin access';
         }
-        if (partnerGoogleBtn) {
-          partnerGoogleBtn.textContent = fbUser ? 'Sign Out' : 'Continue with Google';
+        if (dashGoogleAccountBtn) {
+          dashGoogleAccountBtn.textContent = fbUser ? 'Sign Out' : 'Continue with Google';
+        }
+        if (saGoogleStatus) {
+          saGoogleStatus.textContent = fbUser
+            ? (fbUser.isAdmin ? `Verified Super Admin: ${fbUser.email || fbUser.displayName}` : `Signed in as ${fbUser.email || fbUser.displayName} (Not Super Admin email)`)
+            : 'Step 2: Sign in with Google inside your Super Admin Dashboard to connect Firebase';
+        }
+        if (saGoogleBtn) {
+          saGoogleBtn.textContent = fbUser ? 'Switch / Sign Out Google' : 'Continue with Google';
+        }
+        if (saSyncBtn) {
+          saSyncBtn.disabled = saSyncInFlight || !isSuperAdminSession || !(fbUser && fbUser.isAdmin);
+          saSyncBtn.textContent = saSyncInFlight ? 'Syncing Everything...' : 'Sync Everything to Firebase';
+        }
+        if (saSyncStatus) {
+          const cloudSummary = cloud
+            ? `Cloud counts: ${(cloud.vendors || []).length} vendors · ${(cloud.products || []).length} products · ${(cloud.scouts || []).length} scouts · ${(cloud.projectHelpers || []).length} helpers · ${(cloud.partnerAccounts || []).length} accounts`
+            : 'Waiting for Firebase connection...';
+          saSyncStatus.textContent = saLastSyncSummary ? `${saLastSyncSummary} (${cloudSummary})` : cloudSummary;
         }
         if (dashSyncBtn) {
-          dashSyncBtn.classList.toggle('hidden', Boolean(fbUser));
+          dashSyncBtn.classList.toggle('hidden', isSuperAdminSession || !isDeptAdminSession || Boolean(fbUser));
           dashSyncBtn.textContent = 'Sign In with Google';
         }
-        const sess = typeof getSessionAccount === 'function' ? getSessionAccount() : null;
-        const needsAdminSync = Boolean(sess && ['vendor_admin', 'scout_admin', 'project_helper_admin'].includes(sess.role) && (!fbUser || !fbUser.isAdmin));
-        if (adminSyncBanner) adminSyncBanner.classList.toggle('hidden', !needsAdminSync);
+        const needsAdminSync = Boolean(isDeptAdminSession && (!fbUser || !fbUser.isAdmin));
+        if (adminSyncBanner) adminSyncBanner.classList.toggle('hidden', isSuperAdminSession || !needsAdminSync);
         if (typeof renderSuperAdminPanels === 'function') renderSuperAdminPanels(cloud);
       }
 
@@ -3100,11 +3265,20 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
         if (!cloud) return;
         latestCloudSnap = cloud;
 
-        // Auto-seed defaults on first Super Admin sign-in when Firestore is empty
-        if (cloud.authReady && cloud.user && cloud.user.isAdmin && cloud.vendors.length === 0) {
+        // Only auto-seed/sync to Firebase AFTER Super Admin has logged in on the website first
+        const isSuperAdminOnSite = isSuperAdminWebsiteSession();
+        const hasMissingCoreCatalog =
+          (cloud.vendors || []).length === 0 ||
+          (cloud.products || []).length === 0 ||
+          (cloud.scouts || []).length === 0 ||
+          (cloud.projectHelpers || []).length === 0 ||
+          (cloud.partnerAccounts || []).length === 0;
+        if (isSuperAdminOnSite && cloud.authReady && cloud.user && cloud.user.isAdmin && hasMissingCoreCatalog) {
           const fb = window.UniNestFirebase;
           if (fb && typeof fb.seedDefaultDataIfEmpty === 'function') {
-            void fb.seedDefaultDataIfEmpty(getDefaultState());
+            fb.seedDefaultDataIfEmpty(state).catch((err) => {
+              console.warn('Initial data sync deferred:', (err && err.message) || err);
+            });
           }
         }
 
@@ -3122,9 +3296,12 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
           // Admin accounts from Firestore partnerAccounts or preserved locally
           (cloud.partnerAccounts || []).forEach(pa => {
             if (!pa || !pa.id) return;
-            if (pa.role === 'vendor_admin' || pa.role === 'scout_admin' || pa.role === 'project_helper_admin' || pa.role === 'project_helper') {
+            if (pa.role === 'super_admin' || pa.role === 'vendor_admin' || pa.role === 'scout_admin' || pa.role === 'project_helper_admin' || pa.role === 'project_helper') {
               seenIds.add(pa.id);
-              nextAccounts.push({ ...prevAccountsMap.get(pa.id), ...pa });
+              const prev = prevAccountsMap.get(pa.id) || {};
+              const normLogin = pa.role === 'scout_admin' && String(pa.loginName || '').trim().toLowerCase() === 'scoutsadmin' ? 'scoutadmin' : pa.loginName;
+              const cleanAv = isRealImageSrc(pa.avatar) ? pa.avatar : (isRealImageSrc(prev.avatar) ? prev.avatar : '');
+              nextAccounts.push({ ...prev, ...pa, loginName: normLogin || prev.loginName || '', avatar: cleanAv });
             }
           });
 
@@ -3133,10 +3310,12 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
             seenIds.add(v.id);
             const pa = partnerMap.get(v.id) || {};
             const prev = prevAccountsMap.get(v.id) || {};
+            const cleanAv = isRealImageSrc(v.avatar) ? v.avatar : (isRealImageSrc(prev.avatar) ? prev.avatar : '');
             nextAccounts.push({
               ...prev,
               ...v,
               role: 'vendor',
+              avatar: cleanAv,
               balance: typeof pa.balance === 'number' ? pa.balance : Number(prev.balance || 0),
               loginName: pa.loginName || prev.loginName || '',
               code: pa.code || prev.code || ''
@@ -3151,11 +3330,15 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
             const privContact = (cloud.scoutContacts && cloud.scoutContacts[s.id]) || null;
             const revs = (cloud.scoutReviews && Array.isArray(cloud.scoutReviews[s.id])) ? cloud.scoutReviews[s.id].map(r => ({ ...r, date: r.dateLabel || r.date || 'Recent' })) : (prev.reviews || []);
             const ledger = (cloud.scoutLedgers && Array.isArray(cloud.scoutLedgers[s.id])) ? cloud.scoutLedgers[s.id].map(tx => ({ ...tx, date: tx.dateLabel || tx.date || 'Recent' })) : (prev.history || []);
+            const sBase = Number(s.baseFee || (s.unlockFee ? Math.round(Number(s.unlockFee) / 1.10) : 3000));
+            const sPub = Number(s.unlockFee || Math.round(sBase * 1.10));
             nextAccounts.push({
               ...prev,
               ...s,
+              baseFee: sBase,
+              unlockFee: sPub,
               role: 'scout',
-              avatar: s.photo || prev.avatar || '/images/uninest_brand_ambassador_1788917779386.jpg',
+              avatar: isRealImageSrc(s.photo) ? s.photo : (isRealImageSrc(prev.avatar) ? prev.avatar : ''),
               phone: privContact ? privContact.phone : (s.maskedPhone || '+234 *** ****'),
               whatsapp: privContact ? privContact.whatsapp : '',
               contactUnlocked: Boolean(privContact),
@@ -3170,7 +3353,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
           // Keep any local partner accounts (e.g. currently logged-in non-super-admin roles)
           (state.accounts || []).forEach(acc => {
             if (!seenIds.has(acc.id)) {
-              if (acc.role === 'vendor_admin' || acc.role === 'scout_admin' || acc.role === 'project_helper_admin' || acc.role === 'project_helper' || acc.id === state.sessionAccountId) {
+              if (acc.role === 'super_admin' || acc.role === 'vendor_admin' || acc.role === 'scout_admin' || acc.role === 'project_helper_admin' || acc.role === 'project_helper' || acc.id === state.sessionAccountId) {
                 nextAccounts.push(acc);
               }
             }
@@ -3179,15 +3362,20 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
         }
 
         if (Array.isArray(cloud.products) && (cloud.products.length > 0 || hasCloudCatalog)) {
-          state.products = cloud.products;
+          state.products = cloud.products.map(p => ({ ...p, image: isRealImageSrc(p.image) ? p.image : '' }));
         }
 
         if (Array.isArray(cloud.projectHelpers) && cloud.projectHelpers.length > 0) {
           state.projectHelpers = cloud.projectHelpers.map(h => {
             const priv = (cloud.helperContacts && cloud.helperContacts[h.id]) || null;
             const revs = (cloud.helperReviews && Array.isArray(cloud.helperReviews[h.id])) ? cloud.helperReviews[h.id].map(r => ({ ...r, date: r.dateLabel || r.date || 'Recent' })) : [];
+            const hBase = Number(h.baseFee || (h.unlockFee ? Math.round(Number(h.unlockFee) / 1.10) : 5000));
+            const hPub = Number(h.unlockFee || Math.round(hBase * 1.10));
             return {
               ...h,
+              photo: isRealImageSrc(h.photo) ? h.photo : '',
+              baseFee: hBase,
+              unlockFee: hPub,
               phone: priv ? priv.phone : (h.maskedPhone || '+234 *** ****'),
               whatsapp: priv ? priv.whatsapp : '',
               email: priv ? priv.email : 'Unlocks after payment',
@@ -3199,6 +3387,8 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
 
         if (cloud.user) {
           state.vendorAdminBalance = Number(cloud.vendorAdminBalance || 0);
+          state.scoutAdminBalance = Number(cloud.scoutAdminBalance || 0);
+          state.helperAdminBalance = Number(cloud.helperAdminBalance || 0);
           state.orders = (cloud.orders || []).map(o => ({ ...o, createdAt: o.createdDateLabel || o.createdAt || 'Recent' }));
           state.featuredPayments = (cloud.featuredRequests || []).map(f => ({ ...f, date: f.dateLabel || f.date || 'Recent' }));
           state.withdrawals = (cloud.withdrawals || []).map(w => ({ ...w, createdAt: w.createdDateLabel || w.createdAt || 'Recent' }));
@@ -3279,13 +3469,24 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
 
       function switchView(viewName, scrollTarget) {
         if (!viewIds.includes(viewName)) viewName = 'home';
+        const prevView = currentView;
         currentView = viewName;
 
         viewIds.forEach(v => {
           const el = document.getElementById(`view-${v}`);
           if (!el) return;
-          if (v === viewName) el.classList.remove('hidden');
-          else el.classList.add('hidden');
+          if (v === viewName) {
+            const wasHidden = el.classList.contains('hidden');
+            el.classList.remove('hidden');
+            if (wasHidden || prevView !== viewName) {
+              el.classList.remove('view-page-enter');
+              void el.offsetWidth;
+              el.classList.add('view-page-enter');
+            }
+          } else {
+            el.classList.add('hidden');
+            el.classList.remove('view-page-enter');
+          }
         });
 
         document.querySelectorAll('.nav-view-btn').forEach(btn => {
@@ -3420,7 +3621,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
             <div>
               <div class="p-2.5 pb-0">
                 <div class="aspect-[4/3] w-full rounded-xl bg-slate-100 dark:bg-slate-800 overflow-hidden">
-                  <img src="${escapeHtml(prod.image)}" alt="${escapeHtml(prod.title)}" referrerPolicy="no-referrer" class="w-full h-full object-cover object-center" onerror="this.style.display='none'">
+                  ${renderProductMediaHtml(prod.image, prod.title, prod.category, false)}
                 </div>
               </div>
               <div class="px-5 pt-4 pb-2 space-y-2.5">
@@ -3520,7 +3721,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
             <div class="rounded-2xl bg-white dark:bg-slate-900 border ${shopVendor.isFeatured ? 'border-amber-400/70 dark:border-amber-500/50' : 'border-slate-200 dark:border-slate-800'} p-5 sm:p-6 shadow-sm">
               <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div class="flex items-center gap-4 min-w-0">
-                  <img src="${escapeHtml(shopVendor.avatar || '/images/market_phone_gadget_1795463098991.jpg')}" alt="${escapeHtml(shopVendor.name)}" class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl object-cover shrink-0 border-2 ${shopVendor.isFeatured ? 'border-amber-400' : 'border-slate-200 dark:border-slate-700'} shadow-sm">
+                  ${renderAvatarBoxHtml(shopVendor.avatar, shopVendor.name, `w-16 h-16 sm:w-20 sm:h-20 rounded-2xl shrink-0 border-2 ${shopVendor.isFeatured ? 'border-amber-400' : 'border-slate-200 dark:border-slate-700'} shadow-sm`, 'text-xl bg-orange-500')}
                   <div class="min-w-0">
                     <div class="flex flex-wrap items-center gap-2">
                       ${shopVendor.isFeatured ? `<span class="px-2.5 py-0.5 rounded-md bg-amber-400/20 text-amber-700 dark:text-amber-300 text-[11px] font-extrabold">★ Top Vendor</span>` : `<span class="text-[11px] font-bold text-orange-500">Verified Vendor Shop</span>`}
@@ -3602,20 +3803,24 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
 
         const shopCardsHtml = orderedVendors.map(v => {
           const vProds = published.filter(p => p.vendorId === v.id);
-          const coverImg = (vProds[0] && vProds[0].image) || v.avatar || '/images/market_phone_gadget_1795463098991.jpg';
+          const firstProdWithImg = vProds.find(p => isRealImageSrc(p.image));
+          const coverImg = firstProdWithImg ? firstProdWithImg.image : (isRealImageSrc(v.avatar) ? v.avatar : '');
           const minPrice = vProds.length ? Math.min(...vProds.map(p => Number(p.price || 0))) : 0;
           const categories = Array.from(new Set(vProds.map(p => p.category))).slice(0, 2);
           const uni = v.university || inferVendorUniversity(v.location);
           return `
             <article data-open-shop="${escapeHtml(v.id)}" role="button" tabindex="0" class="group rounded-2xl bg-white dark:bg-slate-900 border ${v.isFeatured ? 'border-amber-400/80 dark:border-amber-500/60 ring-1 ring-amber-400/30' : 'border-slate-200 dark:border-slate-800'} overflow-hidden shadow-xs hover:shadow-xl hover:border-orange-500 transition cursor-pointer flex flex-col justify-between">
               <div>
-                <div class="relative h-40 w-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-                  <img src="${escapeHtml(coverImg)}" alt="${escapeHtml(v.name)}" class="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-300" onerror="this.style.display='none'">
-                  <div class="absolute inset-0 bg-gradient-to-t from-slate-950/75 via-slate-950/15 to-transparent"></div>
+                <div class="relative h-40 w-full bg-slate-900 overflow-hidden">
+                  ${coverImg
+                    ? `<img src="${escapeHtml(coverImg)}" alt="${escapeHtml(v.name)}" class="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-300">`
+                    : `<div class="w-full h-full bg-gradient-to-br from-slate-800 via-slate-900 to-orange-950"></div>`
+                  }
+                  <div class="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/20 to-transparent"></div>
                   ${v.isFeatured ? `<span class="absolute top-3 left-3 px-2.5 py-1 rounded-lg bg-amber-400 text-slate-950 text-[11px] font-black shadow-md">★ Top Vendor</span>` : `<span class="absolute top-3 left-3 px-2.5 py-1 rounded-lg bg-slate-950/75 text-white text-[10px] font-bold backdrop-blur-xs">Verified Shop</span>`}
                   <span class="absolute top-3 right-3 px-2.5 py-1 rounded-lg bg-black/60 text-white text-[11px] font-bold backdrop-blur-xs">${vProds.length} Product${vProds.length === 1 ? '' : 's'}</span>
                   <div class="absolute bottom-3 left-3 right-3 flex items-center gap-2.5">
-                    <img src="${escapeHtml(v.avatar || coverImg)}" alt="${escapeHtml(v.name)}" class="w-10 h-10 rounded-xl object-cover border-2 border-white shadow-md shrink-0">
+                    ${renderAvatarBoxHtml(v.avatar || coverImg, v.name, 'w-10 h-10 rounded-xl border-2 border-white shadow-md shrink-0', 'text-xs bg-orange-500')}
                     <div class="min-w-0">
                       <p class="text-sm font-black text-white truncate">${escapeHtml(v.name)}</p>
                       <p class="text-[11px] text-amber-200 font-semibold truncate">${escapeHtml(uni)}</p>
@@ -3763,9 +3968,15 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
         const vendor = getVendorById(prod.vendorId);
         if (buyCheckoutBody) buyCheckoutBody.classList.remove('hidden');
         if (buyReceiptBox) buyReceiptBox.classList.add('hidden');
+        const buyImgFallback = document.getElementById('buy-product-image-fallback');
+        const hasRealProdImg = isRealImageSrc(prod.image);
         if (buyImg) {
-          buyImg.src = prod.image || '/images/market_phone_gadget_1795463098991.jpg';
+          buyImg.src = hasRealProdImg ? prod.image : '';
           buyImg.alt = prod.title || 'Selected product';
+          buyImg.classList.toggle('hidden', !hasRealProdImg);
+        }
+        if (buyImgFallback) {
+          buyImgFallback.classList.toggle('hidden', hasRealProdImg);
         }
         if (buyTitle) buyTitle.textContent = prod.title;
         if (buyVendorEl) buyVendorEl.textContent = vendor ? `${vendor.name} · ${vendor.location}` : 'UniNest Verified Vendor';
@@ -3911,7 +4122,9 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
         if (cartItemsList) {
           cartItemsList.innerHTML = items.map(item => `
             <div class="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50 flex items-center gap-3">
-              <img src="${escapeHtml(item.prod.image || '/images/market_phone_gadget_1795463098991.jpg')}" alt="${escapeHtml(item.prod.title)}" class="w-14 h-14 rounded-lg object-cover shrink-0 border border-slate-200 dark:border-slate-700">
+              <div class="w-14 h-14 rounded-lg overflow-hidden shrink-0 border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800">
+                ${renderProductMediaHtml(item.prod.image, item.prod.title, item.prod.category, true)}
+              </div>
               <div class="flex-1 min-w-0">
                 <p class="text-xs font-extrabold text-slate-950 dark:text-white truncate">${escapeHtml(item.prod.title)}</p>
                 <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">${item.vendor ? escapeHtml(item.vendor.name) : 'UniNest Vendor'} · ₦${item.unitPrice.toLocaleString()} each</p>
@@ -4121,10 +4334,19 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
         const helper = state.projectHelpers.find(h => h.id === helperId);
         if (!helper || !unlockModal) return;
         activeUnlockHelperId = helper.id;
-        if (unlockHelperPhoto) unlockHelperPhoto.src = helper.photo || '/images/uninest_brand_rep_1789411622796.jpg';
+        const unlockHelperInitials = document.getElementById('unlock-helper-initials');
+        const hasRealHelperPhoto = isRealImageSrc(helper.photo);
+        if (unlockHelperPhoto) {
+          unlockHelperPhoto.src = hasRealHelperPhoto ? helper.photo : '';
+          unlockHelperPhoto.classList.toggle('hidden', !hasRealHelperPhoto);
+        }
+        if (unlockHelperInitials) {
+          unlockHelperInitials.textContent = getInitials(helper.name);
+          unlockHelperInitials.classList.toggle('hidden', hasRealHelperPhoto);
+        }
         if (unlockHelperName) unlockHelperName.textContent = helper.name;
         if (unlockHelperMeta) unlockHelperMeta.textContent = `${helper.campus} · ${helper.specialty}`;
-        if (unlockHelperFee) unlockHelperFee.textContent = `₦${Number(helper.unlockFee || 5000).toLocaleString()}`;
+        if (unlockHelperFee) unlockHelperFee.textContent = `₦${Number(helper.unlockFee || 5500).toLocaleString()}`;
         unlockModal.classList.remove('hidden');
         document.body.classList.add('overflow-hidden');
       }
@@ -4168,7 +4390,10 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
 
           if (!Array.isArray(state.helperPayments)) state.helperPayments = [];
           const createdAt = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-          const fee = Number(helper.unlockFee || 5000);
+          const fee = Number(helper.unlockFee || 5500);
+          const hBase = Number(helper.baseFee || Math.round(fee / 1.10));
+          const partnerShare = hBase;
+          const adminCommission = Math.max(0, fee - partnerShare);
           state.helperPayments = state.helperPayments.filter(p => !(p.helperId === helper.id && p.status === 'rejected'));
           state.helperPayments.unshift({
             id: `hpay-${Date.now()}`,
@@ -4178,6 +4403,8 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
             studentPhone,
             paymentRef,
             amount: fee,
+            partnerShare,
+            adminCommission,
             status: 'pending_confirmation',
             createdAt
           });
@@ -4190,6 +4417,8 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
               studentPhone,
               paymentRef,
               amount: fee,
+              partnerShare,
+              adminCommission,
               createdDateLabel: createdAt
             });
           }
@@ -4226,7 +4455,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
           const latestPay = (state.helperPayments || []).find(p => p.helperId === helper.id);
           const isPending = !unlocked && latestPay && latestPay.status === 'pending_confirmation';
           const isRejected = !unlocked && latestPay && latestPay.status === 'rejected';
-          const fee = Number(helper.unlockFee || 5000);
+          const fee = Number(helper.unlockFee || 5500);
           const waDigits = String(helper.whatsapp || helper.phone || '').replace(/\D/g, '');
 
           const contactPanelHtml = unlocked
@@ -4309,9 +4538,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
               <div class="p-6 sm:p-7">
                 <!-- Helper Profile Top with Portrait -->
                 <div class="flex flex-col sm:flex-row sm:items-start gap-4">
-                  <div class="w-20 h-20 rounded-xl overflow-hidden bg-slate-200 dark:bg-slate-800 shrink-0 border border-slate-200 dark:border-slate-700 shadow-xs">
-                    <img src="${escapeHtml(helper.photo || '/images/uninest_brand_rep_1789411622796.jpg')}" alt="${escapeHtml(helper.name)}" class="w-full h-full object-cover object-top" onerror="this.style.display='none'">
-                  </div>
+                  ${renderAvatarBoxHtml(helper.photo, helper.name, 'w-20 h-20 rounded-xl shrink-0 border border-slate-200 dark:border-slate-700 shadow-xs', 'text-xl bg-emerald-600')}
                   <div class="flex-1 min-w-0">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                       <h2 class="font-serif text-xl font-bold text-slate-950 dark:text-white truncate">${escapeHtml(helper.name)}</h2>
@@ -4430,10 +4657,19 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
         const scout = state.accounts.find(a => a.id === scoutId && a.role === 'scout');
         if (!scout || !scoutUnlockModal) return;
         activeUnlockScoutId = scout.id;
-        if (scoutUnlockPhoto) scoutUnlockPhoto.src = scout.avatar || '/images/uninest_brand_ambassador_1788917779386.jpg';
+        const scoutUnlockInitials = document.getElementById('scout-unlock-initials');
+        const hasRealScoutPhoto = isRealImageSrc(scout.avatar);
+        if (scoutUnlockPhoto) {
+          scoutUnlockPhoto.src = hasRealScoutPhoto ? scout.avatar : '';
+          scoutUnlockPhoto.classList.toggle('hidden', !hasRealScoutPhoto);
+        }
+        if (scoutUnlockInitials) {
+          scoutUnlockInitials.textContent = getInitials(scout.name);
+          scoutUnlockInitials.classList.toggle('hidden', hasRealScoutPhoto);
+        }
         if (scoutUnlockName) scoutUnlockName.textContent = scout.name;
         if (scoutUnlockMeta) scoutUnlockMeta.textContent = `${scout.location || 'UniNest Campus'} · ${scout.specialty || 'Clearance Guide'}`;
-        if (scoutUnlockFee) scoutUnlockFee.textContent = `₦${Number(scout.unlockFee || 3000).toLocaleString()}`;
+        if (scoutUnlockFee) scoutUnlockFee.textContent = `₦${Number(scout.unlockFee || 3300).toLocaleString()}`;
         scoutUnlockModal.classList.remove('hidden');
         document.body.classList.add('overflow-hidden');
       }
@@ -4474,7 +4710,10 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
           }
 
           if (!Array.isArray(state.scoutPayments)) state.scoutPayments = [];
-          const fee = Number(scout.unlockFee || 3000);
+          const fee = Number(scout.unlockFee || 3300);
+          const sBase = Number(scout.baseFee || Math.round(fee / 1.10));
+          const partnerShare = sBase;
+          const adminCommission = Math.max(0, fee - partnerShare);
           const createdAt = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
           state.scoutPayments = state.scoutPayments.filter(p => !(p.scoutId === scout.id && p.status === 'rejected'));
           state.scoutPayments.unshift({
@@ -4486,6 +4725,8 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
             task: taskDesc,
             paymentRef,
             amount: fee,
+            partnerShare,
+            adminCommission,
             status: 'pending_confirmation',
             createdAt
           });
@@ -4502,6 +4743,8 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
             notes: taskDesc,
             paymentRef,
             amount: fee,
+            partnerShare,
+            adminCommission,
             assignedScoutId: scout.id,
             paymentStatus: 'pending_confirmation',
             status: 'pending_confirmation',
@@ -4519,6 +4762,8 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
               task: taskDesc,
               paymentRef,
               amount: fee,
+              partnerShare,
+              adminCommission,
               bookingId,
               createdDateLabel: createdAt
             });
@@ -4556,7 +4801,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
           const latestPay = (state.scoutPayments || []).find(p => p.scoutId === scout.id);
           const isPending = !unlocked && latestPay && latestPay.status === 'pending_confirmation';
           const isRejected = !unlocked && latestPay && latestPay.status === 'rejected';
-          const fee = Number(scout.unlockFee || 3000);
+          const fee = Number(scout.unlockFee || 3300);
           const phone = scout.phone || '';
           const waDigits = String(scout.whatsapp || phone || '').replace(/\D/g, '');
           const firstName = scout.name.split(' ')[0];
@@ -4640,9 +4885,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
             <article class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden flex flex-col justify-between">
               <div class="p-6 sm:p-7">
                 <div class="flex flex-col sm:flex-row sm:items-start gap-4">
-                  <div class="w-20 h-20 rounded-xl overflow-hidden bg-slate-200 dark:bg-slate-800 shrink-0 border border-slate-200 dark:border-slate-700 shadow-xs">
-                    <img src="${escapeHtml(scout.avatar || '/images/uninest_brand_ambassador_1788917779386.jpg')}" alt="${escapeHtml(scout.name)}" class="w-full h-full object-cover object-top" onerror="this.style.display='none'">
-                  </div>
+                  ${renderAvatarBoxHtml(scout.avatar, scout.name, 'w-20 h-20 rounded-xl shrink-0 border border-slate-200 dark:border-slate-700 shadow-xs', 'text-xl bg-sky-600')}
                   <div class="flex-1 min-w-0">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                       <h2 class="font-serif text-xl font-bold text-slate-950 dark:text-white truncate">${escapeHtml(scout.name)}</h2>
@@ -4813,6 +5056,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
       }
 
       const roleDisplayNames = {
+        super_admin: 'Super Admin',
         scout_admin: 'Scouts Admin',
         vendor_admin: 'Vendor Admin',
         project_helper_admin: 'Project Helper Admin',
@@ -4853,17 +5097,21 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
         });
       }
 
-      const partnerGoogleBtnEl = document.getElementById('partner-google-btn');
+      const dashGoogleAccountBtnEl = document.getElementById('dash-google-account-btn');
       const dashGoogleSyncBtnEl = document.getElementById('dash-google-sync-btn');
       const dashAdminSyncCtaEl = document.getElementById('dash-admin-sync-cta');
 
-      if (partnerGoogleBtnEl) {
-        partnerGoogleBtnEl.addEventListener('click', async () => {
+      let dashAuthInFlight = false;
+      if (dashGoogleAccountBtnEl) {
+        dashGoogleAccountBtnEl.addEventListener('click', async () => {
           const fb = window.UniNestFirebase;
           if (!fb) {
             showToast('Please Wait', 'Account service is still starting. Please try again in a moment.');
             return;
           }
+          if (dashAuthInFlight || dashGoogleAccountBtnEl.disabled) return;
+          dashAuthInFlight = true;
+          dashGoogleAccountBtnEl.disabled = true;
           try {
             if (latestCloudSnap?.user) {
               await fb.signOutGoogle();
@@ -4874,6 +5122,9 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
             }
           } catch (err) {
             showToast('Google Sign-In', (err && err.message) || 'Could not connect Google account.');
+          } finally {
+            dashAuthInFlight = false;
+            dashGoogleAccountBtnEl.disabled = false;
           }
         });
       }
@@ -4884,25 +5135,31 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
           showToast('Please Wait', 'Account service is still starting.');
           return;
         }
+        if (dashAuthInFlight) return;
+        dashAuthInFlight = true;
+        if (dashGoogleSyncBtnEl) dashGoogleSyncBtnEl.disabled = true;
+        if (dashAdminSyncCtaEl) dashAdminSyncCtaEl.disabled = true;
         try {
           await fb.signInGoogle();
           showToast('Account Verified', 'Your Google account is now signed in.');
         } catch (err) {
           showToast('Sign-In Notice', (err && err.message) || 'Could not complete Google sign-in.');
+        } finally {
+          dashAuthInFlight = false;
+          if (dashGoogleSyncBtnEl) dashGoogleSyncBtnEl.disabled = false;
+          if (dashAdminSyncCtaEl) dashAdminSyncCtaEl.disabled = false;
         }
       }
       if (dashGoogleSyncBtnEl) dashGoogleSyncBtnEl.addEventListener('click', handleDashGoogleSync);
       if (dashAdminSyncCtaEl) dashAdminSyncCtaEl.addEventListener('click', handleDashGoogleSync);
 
-      const superAdminSecPanel = document.getElementById('super-admin-security-panel');
-      const superAdminSecList = document.getElementById('super-admin-security-list');
       const dashSuperAdminBtn = document.getElementById('dash-super-admin-btn');
       const dashSuperAdminPanel = document.getElementById('dash-super-admin-panel');
       const dashSuperAdminList = document.getElementById('dash-super-admin-list');
       const dashSuperAdminClose = document.getElementById('dash-super-admin-close');
 
       const DEPT_ADMIN_IDS = ['acc-vnd-admin', 'acc-scout-admin', 'acc-prj-admin'];
-      const DEPT_ADMIN_LOGINS = ['vendoradmin', 'scoutsadmin', 'projectadmin'];
+      const DEPT_ADMIN_LOGINS = ['vendoradmin', 'scoutadmin', 'scoutsadmin', 'projectadmin'];
       const DEPT_ADMIN_ROLES = ['vendor_admin', 'scout_admin', 'project_helper_admin'];
 
       function renderSuperAdminSecurityList(containerEl) {
@@ -4911,12 +5168,75 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
           .map(id => state.accounts.find(a => a.id === id))
           .filter(Boolean);
 
+        const vendorList = (state.accounts || []).filter(a => a.role === 'vendor');
+        const scoutList = (state.accounts || []).filter(a => a.role === 'scout');
+        const helperList = (state.accounts || []).filter(a => a.role === 'project_helper');
+        const marketAdminBal = Number(state.vendorAdminBalance || 0);
+        const scoutsAdminBal = Number(state.scoutAdminBalance || 0);
+        const helpersAdminBal = Number(state.helperAdminBalance || 0);
+        const totalVendorBal = vendorList.reduce((s, v) => s + Number(v.balance || 0), 0);
+        const confirmedOrdersTotal = (state.orders || [])
+          .filter(o => (o.paymentStatus || 'confirmed') === 'confirmed')
+          .reduce((s, o) => s + Number(o.total || 0), 0);
+
+        const totalScoutBal = scoutList.reduce((s, a) => s + Number(a.balance || 0), 0);
+        const confirmedScoutUnlocks = (state.scoutPayments || [])
+          .filter(p => (p.status || 'confirmed') === 'confirmed')
+          .reduce((s, p) => s + Number(p.amount || 3300), 0);
+        const confirmedScoutBookings = (state.scoutRequests || [])
+          .filter(r => r.paymentStatus === 'confirmed' && !String(r.task || '').startsWith('Direct Scout Unlock'))
+          .reduce((s, r) => s + Number(r.amount || 3300), 0);
+        const scoutsGeneratedTotal = confirmedScoutUnlocks + confirmedScoutBookings;
+
+        const totalHelperBal = helperList.reduce((s, h) => s + Number(h.balance || 0), 0);
+        const helpersGeneratedTotal = (state.helperPayments || [])
+          .filter(p => (p.status || 'confirmed') === 'confirmed')
+          .reduce((s, p) => s + Number(p.amount || 5500), 0);
+
+        const totalAdmin10Generated = marketAdminBal + scoutsAdminBal + helpersAdminBal;
+        const totalPlatformGenerated = confirmedOrdersTotal + scoutsGeneratedTotal + helpersGeneratedTotal;
+
+        const balancesOverviewHtml = `
+          <div class="p-4 rounded-xl bg-indigo-500/5 border border-indigo-500/25 space-y-3 mb-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <span class="text-[10px] font-extrabold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">Total 10% Admin Commission Generated</span>
+                <p class="font-mono tabular-nums text-2xl font-black text-slate-950 dark:text-white mt-0.5">₦${totalAdmin10Generated.toLocaleString()}</p>
+              </div>
+              <div class="text-right">
+                <span class="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 block">Gross Confirmed Volume</span>
+                <span class="font-mono tabular-nums text-sm font-black text-slate-800 dark:text-slate-200">₦${totalPlatformGenerated.toLocaleString()}</span>
+              </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <div class="p-3 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                <span class="text-[10px] font-bold uppercase text-orange-600 dark:text-orange-400 block">Vendor / Market Dept</span>
+                <p class="font-mono tabular-nums text-base font-black text-slate-950 dark:text-white mt-0.5">₦${marketAdminBal.toLocaleString()} <span class="text-[10px] font-semibold text-indigo-500">(10%)</span></p>
+                <span class="text-[10px] text-slate-500 dark:text-slate-400 block">Vendors paid/held: ₦${totalVendorBal.toLocaleString()}</span>
+                <span class="text-[10px] text-slate-400 block">Confirmed Sales: ₦${confirmedOrdersTotal.toLocaleString()}</span>
+              </div>
+              <div class="p-3 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                <span class="text-[10px] font-bold uppercase text-sky-600 dark:text-sky-400 block">Scouts Dept</span>
+                <p class="font-mono tabular-nums text-base font-black text-slate-950 dark:text-white mt-0.5">₦${scoutsAdminBal.toLocaleString()} <span class="text-[10px] font-semibold text-indigo-500">(10%)</span></p>
+                <span class="text-[10px] text-slate-500 dark:text-slate-400 block">Scouts released: ₦${totalScoutBal.toLocaleString()}</span>
+                <span class="text-[10px] text-slate-400 block">Confirmed Volume: ₦${scoutsGeneratedTotal.toLocaleString()}</span>
+              </div>
+              <div class="p-3 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                <span class="text-[10px] font-bold uppercase text-emerald-600 dark:text-emerald-400 block">Project Helper Dept</span>
+                <p class="font-mono tabular-nums text-base font-black text-slate-950 dark:text-white mt-0.5">₦${helpersAdminBal.toLocaleString()} <span class="text-[10px] font-semibold text-indigo-500">(10%)</span></p>
+                <span class="text-[10px] text-slate-500 dark:text-slate-400 block">Helpers released: ₦${totalHelperBal.toLocaleString()}</span>
+                <span class="text-[10px] text-slate-400 block">Confirmed Volume: ₦${helpersGeneratedTotal.toLocaleString()}</span>
+              </div>
+            </div>
+          </div>
+        `;
+
         if (deptAdmins.length === 0) {
-          containerEl.innerHTML = `<p class="text-xs text-slate-500 dark:text-slate-400">Connecting department admin records...</p>`;
+          containerEl.innerHTML = balancesOverviewHtml + `<p class="text-xs text-slate-500 dark:text-slate-400">Connecting department admin records...</p>`;
           return;
         }
 
-        containerEl.innerHTML = deptAdmins.map(acc => {
+        containerEl.innerHTML = balancesOverviewHtml + deptAdmins.map(acc => {
           const roleTitle = roleDisplayNames[acc.role] || acc.role;
           const badgeTone = acc.role === 'vendor_admin'
             ? 'bg-orange-500/15 text-orange-600 dark:text-orange-400'
@@ -5028,15 +5348,17 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
 
       function renderSuperAdminPanels(cloud) {
         const isSuperAdmin = Boolean(cloud && cloud.user && cloud.user.isAdmin);
-        if (superAdminSecPanel) {
-          superAdminSecPanel.classList.toggle('hidden', !isSuperAdmin);
-          if (isSuperAdmin) renderSuperAdminSecurityList(superAdminSecList);
+        const sess = typeof getSessionAccount === 'function' ? getSessionAccount() : null;
+        const isInAdminDash = Boolean(sess && ['vendor_admin', 'scout_admin', 'project_helper_admin'].includes(sess.role));
+        const saDashBody = document.getElementById('sa-dash-body');
+        if (sess && sess.role === 'super_admin' && saDashBody) {
+          renderSuperAdminSecurityList(saDashBody);
         }
         if (dashSuperAdminBtn) {
-          dashSuperAdminBtn.classList.toggle('hidden', !isSuperAdmin);
+          dashSuperAdminBtn.classList.toggle('hidden', !(isSuperAdmin && isInAdminDash));
         }
         if (dashSuperAdminPanel) {
-          if (!isSuperAdmin) {
+          if (!(isSuperAdmin && isInAdminDash)) {
             dashSuperAdminPanel.classList.add('hidden');
           } else if (!dashSuperAdminPanel.classList.contains('hidden')) {
             renderSuperAdminSecurityList(dashSuperAdminList);
@@ -5071,15 +5393,22 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
         if (dashRoleLabel) dashRoleLabel.textContent = roleDisplayNames[user.role] || user.role;
         if (dashLocLabel) dashLocLabel.textContent = user.university || user.location || 'UniNest Nigeria';
         if (dashUserName) dashUserName.textContent = user.name;
+        const dashUserAvatarFallback = document.getElementById('dash-user-avatar-fallback');
+        const helperMatch = user.role === 'project_helper' ? state.projectHelpers.find(h => h.id === user.helperId) : null;
+        const resolvedAvatar = (helperMatch && isRealImageSrc(helperMatch.photo) ? helperMatch.photo : '') || (isRealImageSrc(user.avatar) ? user.avatar : '');
         if (dashUserAvatar) {
-          const helperMatch = user.role === 'project_helper' ? state.projectHelpers.find(h => h.id === user.helperId) : null;
-          dashUserAvatar.src = (helperMatch && helperMatch.photo) || user.avatar || '/images/uninest_brand_rep_1789411622796.jpg';
+          dashUserAvatar.src = resolvedAvatar;
           dashUserAvatar.alt = user.name;
+          dashUserAvatar.classList.toggle('hidden', !resolvedAvatar);
+        }
+        if (dashUserAvatarFallback) {
+          dashUserAvatarFallback.textContent = getInitials(user.name);
+          dashUserAvatarFallback.classList.toggle('hidden', Boolean(resolvedAvatar));
         }
 
-        const canViewMarket = user.role === 'vendor' || user.role === 'vendor_admin';
-        const canViewProjects = user.role === 'project_helper' || user.role === 'project_helper_admin';
-        const canViewScouts = user.role === 'scout' || user.role === 'scout_admin';
+        const canViewMarket = user.role === 'vendor' || user.role === 'vendor_admin' || user.role === 'super_admin';
+        const canViewProjects = user.role === 'project_helper' || user.role === 'project_helper_admin' || user.role === 'super_admin';
+        const canViewScouts = user.role === 'scout' || user.role === 'scout_admin' || user.role === 'super_admin';
         if (dashViewMarketBtn) dashViewMarketBtn.classList.toggle('hidden', !canViewMarket);
         if (dashViewProjectsBtn) dashViewProjectsBtn.classList.toggle('hidden', !canViewProjects);
         if (dashViewScoutsBtn) dashViewScoutsBtn.classList.toggle('hidden', !canViewScouts);
@@ -5096,30 +5425,30 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
           const fb = window.UniNestFirebase;
           const cloudConnected = Boolean(fb && latestCloudSnap?.connected);
           const isCloudSeeded = Boolean(cloudConnected && (latestCloudSnap?.vendors || []).length > 0);
-          let match = state.accounts.find(a =>
-            String(a.loginName || '').trim().toLowerCase() === uname &&
-            String(a.code || '').trim() === code
-          );
-          const looksLikeDeptAdmin = DEPT_ADMIN_LOGINS.includes(uname) || Boolean(match && DEPT_ADMIN_ROLES.includes(match.role));
+          const isScoutAdminAlias = (u) => u === 'scoutadmin' || u === 'scoutsadmin';
+          let match = state.accounts.find(a => {
+            const aLogin = String(a.loginName || '').trim().toLowerCase();
+            const matchesName = aLogin === uname || (a.role === 'scout_admin' && isScoutAdminAlias(uname) && isScoutAdminAlias(aLogin));
+            return matchesName && String(a.code || '').trim() === code;
+          });
+          const isSuperAdminAttempt = uname === 'superadmin' || Boolean(match && match.role === 'super_admin');
 
-          if (cloudConnected) {
-            let activeCloudUser = latestCloudSnap?.user || fb?.snapshot?.user || null;
-            if (!activeCloudUser && (looksLikeDeptAdmin || !match) && typeof fb.ensureGoogleAuth === 'function') {
-              try {
-                await fb.ensureGoogleAuth();
-                activeCloudUser = latestCloudSnap?.user || fb?.snapshot?.user || null;
-              } catch (err) {
-                showToast('Sign-In Required', (err && err.message) || 'Sign in with Google to verify partner credentials.');
-                if (looksLikeDeptAdmin && isCloudSeeded) return;
-              }
-            }
-
+          // Never trigger Google Sign-In popup on the public login form; only verify against Firestore if already signed in
+          if (cloudConnected && !isSuperAdminAttempt) {
+            const activeCloudUser = latestCloudSnap?.user || fb?.snapshot?.user || null;
             if (activeCloudUser && typeof fb.verifyPartnerCredentials === 'function') {
               const cloudAuth = await fb.verifyPartnerCredentials(uname, code);
+              const hasAuthInCloud = activeCloudUser.isAdmin
+                ? (latestCloudSnap?.partnerAccounts || []).some(pa => {
+                    const pLogin = String(pa.loginName || '').trim().toLowerCase();
+                    return pLogin === uname || (pa.role === 'scout_admin' && isScoutAdminAlias(uname) && isScoutAdminAlias(pLogin));
+                  })
+                : isCloudSeeded;
               if (cloudAuth && cloudAuth.accountId) {
+                const canonicalLogin = cloudAuth.role === 'scout_admin' ? 'scoutadmin' : uname;
                 const existing = state.accounts.find(a => a.id === cloudAuth.accountId);
                 if (existing) {
-                  existing.loginName = uname;
+                  existing.loginName = canonicalLogin;
                   existing.code = code;
                   match = existing;
                 } else {
@@ -5130,20 +5459,17 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
                     location: cloudAuth.location || '',
                     university: cloudAuth.university || '',
                     helperId: cloudAuth.helperId || '',
-                    loginName: uname,
+                    loginName: canonicalLogin,
                     code,
                     balance: 0,
-                    avatar: '/images/uninest_brand_rep_1789411622796.jpg'
+                    avatar: ''
                   };
                   state.accounts.push(match);
                 }
-              } else if (isCloudSeeded) {
-                // Cloud database is live & authoritative: block stale/fired local passwords immediately
+              } else if (hasAuthInCloud) {
+                // Cloud database is live & authoritative for this synced account: block stale/rotated passwords
                 match = null;
               }
-            } else if (looksLikeDeptAdmin && isCloudSeeded) {
-              showToast('Verification Required', 'Google sign-in is required to verify Department Admin credentials.');
-              return;
             }
           }
 
@@ -5157,6 +5483,20 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
           updateCloudUiBadges(latestCloudSnap);
           renderPartnersView();
           showToast('Signed In', `Welcome back, ${match.name}.`);
+
+          // If Super Admin just logged in on the website and Google Super Admin is already verified, sync missing collections cleanly
+          if (match.role === 'super_admin' && latestCloudSnap?.user?.isAdmin) {
+            const c = latestCloudSnap;
+            const needsInitialSync =
+              (c.vendors || []).length === 0 ||
+              (c.products || []).length === 0 ||
+              (c.scouts || []).length === 0 ||
+              (c.projectHelpers || []).length === 0 ||
+              (c.partnerAccounts || []).length === 0;
+            if (needsInitialSync) {
+              void runSuperAdminFirebaseSync(false);
+            }
+          }
         });
       }
 
@@ -5175,6 +5515,99 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
 
       function renderDashboardByRole(user) {
         if (!dashContent) return;
+        if (typeof renderSuperAdminPanels === 'function') renderSuperAdminPanels(latestCloudSnap);
+
+        // ---------------- 0. SUPER ADMIN DASHBOARD ----------------
+        if (user.role === 'super_admin') {
+          const fbUser = latestCloudSnap && latestCloudSnap.user;
+          const isGoogleSuperAdmin = Boolean(fbUser && fbUser.isAdmin);
+          const googleStatusText = fbUser
+            ? (isGoogleSuperAdmin ? `Verified Super Admin: ${fbUser.email || fbUser.displayName}` : `Signed in as ${fbUser.email || fbUser.displayName} (Not Super Admin email)`)
+            : 'Step 2: Sign in with Google inside your Super Admin Dashboard to connect Firebase';
+          const googleBtnText = fbUser ? 'Switch / Sign Out Google' : 'Continue with Google';
+          const cloudSummary = latestCloudSnap
+            ? `Cloud counts: ${(latestCloudSnap.vendors || []).length} vendors · ${(latestCloudSnap.products || []).length} products · ${(latestCloudSnap.scouts || []).length} scouts · ${(latestCloudSnap.projectHelpers || []).length} helpers · ${(latestCloudSnap.partnerAccounts || []).length} accounts`
+            : 'Waiting for Firebase connection...';
+          const syncStatusText = saLastSyncSummary ? `${saLastSyncSummary} (${cloudSummary})` : cloudSummary;
+
+          dashContent.innerHTML = `
+            <div class="rounded-2xl bg-white dark:bg-slate-900 border-2 border-indigo-500/35 p-6 space-y-5">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <span class="inline-block px-2.5 py-0.5 rounded bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 text-[10px] font-extrabold uppercase tracking-wider">Super Admin Command Center</span>
+                  <h2 class="text-lg font-black text-slate-950 dark:text-white mt-1">Firebase Sync, Google Verification, 10% Department Balances &amp; Admin Passwords</h2>
+                  <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">1. Log in as Super Admin on the website (Active) · 2. Verify Google below · 3. Sync everything to Firebase &amp; manage department admins.</p>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3">
+                  <div class="text-xs min-w-0 flex-1">
+                    <span class="font-extrabold text-slate-900 dark:text-white block">Step 2 · Super Admin Google Verification</span>
+                    <span id="sa-dash-google-status" class="text-slate-500 dark:text-slate-400 break-words">${escapeHtml(googleStatusText)}</span>
+                  </div>
+                  <button type="button" id="sa-dash-google-btn" class="px-4 py-2 rounded-lg bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:bg-orange-500 hover:text-white text-xs font-extrabold transition cursor-pointer whitespace-nowrap">
+                    ${escapeHtml(googleBtnText)}
+                  </button>
+                </div>
+
+                <div class="p-4 rounded-xl bg-indigo-500/5 border border-indigo-500/25 flex flex-wrap items-center justify-between gap-3">
+                  <div class="text-xs min-w-0 flex-1">
+                    <span class="font-extrabold text-slate-900 dark:text-white block">Step 3 · Full Website → Firebase Sync</span>
+                    <span id="sa-sync-all-status" class="text-slate-600 dark:text-slate-300 break-words">${escapeHtml(syncStatusText)}</span>
+                  </div>
+                  <button type="button" id="sa-sync-all-btn" ${saSyncInFlight || !isGoogleSuperAdmin ? 'disabled' : ''} class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-extrabold transition cursor-pointer whitespace-nowrap">
+                    ${saSyncInFlight ? 'Syncing Everything...' : 'Sync Everything to Firebase'}
+                  </button>
+                </div>
+              </div>
+
+              <div id="sa-dash-body" class="space-y-3"></div>
+            </div>
+          `;
+
+          const saBody = document.getElementById('sa-dash-body');
+          renderSuperAdminSecurityList(saBody);
+
+          const saGoogleBtnEl = document.getElementById('sa-dash-google-btn');
+          if (saGoogleBtnEl) {
+            saGoogleBtnEl.addEventListener('click', async () => {
+              const fb = window.UniNestFirebase;
+              if (!fb) {
+                showToast('Please Wait', 'Account service is still starting. Please try again in a moment.');
+                return;
+              }
+              if (dashAuthInFlight || saGoogleBtnEl.disabled) return;
+              dashAuthInFlight = true;
+              saGoogleBtnEl.disabled = true;
+              try {
+                if (latestCloudSnap?.user) {
+                  await fb.signOutGoogle();
+                  showToast('Signed Out', 'Google account disconnected.');
+                } else {
+                  await fb.signInGoogle();
+                  showToast('Verified!', 'Super Admin Google verification complete.');
+                  if (fb.snapshot?.user?.isAdmin) {
+                    await runSuperAdminFirebaseSync(true);
+                  }
+                }
+              } catch (err) {
+                showToast('Google Sign-In', (err && err.message) || 'Could not complete Google verification.');
+              } finally {
+                dashAuthInFlight = false;
+                saGoogleBtnEl.disabled = false;
+              }
+            });
+          }
+
+          const saSyncAllBtnEl = document.getElementById('sa-sync-all-btn');
+          if (saSyncAllBtnEl) {
+            saSyncAllBtnEl.addEventListener('click', async () => {
+              await runSuperAdminFirebaseSync(true);
+            });
+          }
+          return;
+        }
 
         // ---------------- 1. VENDOR ADMIN DASHBOARD ----------------
         if (user.role === 'vendor_admin') {
@@ -5293,7 +5726,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
                         <tr>
                           <td class="py-3 pr-3">
                             <div class="flex items-center gap-2.5">
-                              <img src="${escapeHtml(v.avatar || '/images/market_phone_gadget_1795463098991.jpg')}" alt="${escapeHtml(v.name)}" class="w-8 h-8 rounded-lg object-cover shrink-0 border border-slate-200 dark:border-slate-700">
+                              ${renderAvatarBoxHtml(v.avatar, v.name, 'w-8 h-8 rounded-lg shrink-0 border border-slate-200 dark:border-slate-700', 'text-[11px] bg-orange-500')}
                               <div>
                                 <span class="font-bold text-slate-900 dark:text-white block">${escapeHtml(v.name)}</span>
                                 ${v.isFeatured ? `<span class="text-[10px] font-extrabold text-amber-600 dark:text-amber-400">★ Top Vendor (${escapeHtml(v.featuredPlan || 'Active')})</span>` : `<span class="text-[10px] text-slate-400">Standard Shop</span>`}
@@ -5352,7 +5785,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
                         return `
                           <div class="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                             <div class="flex items-center gap-3 min-w-0">
-                              <img src="${escapeHtml(p.image)}" alt="${escapeHtml(p.title)}" class="w-14 h-12 rounded-lg object-cover bg-slate-100 dark:bg-slate-800 shrink-0" onerror="this.style.display='none'">
+                              <div class="w-14 h-12 rounded-lg overflow-hidden bg-slate-100 dark:bg-slate-800 shrink-0">${renderProductMediaHtml(p.image, p.title, p.category, true)}</div>
                               <div class="min-w-0">
                                 <p class="text-xs font-extrabold text-slate-900 dark:text-white truncate">${escapeHtml(p.title)}</p>
                                 <p class="text-[11px] text-slate-500 dark:text-slate-400">${v ? escapeHtml(v.name) : 'Vendor'} · <span class="font-mono font-bold text-slate-800 dark:text-slate-200">₦${Number(p.price).toLocaleString()}</span></p>
@@ -5482,7 +5915,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
             const vLogin = document.getElementById('va-v-login').value.trim().toLowerCase();
             const vCode = document.getElementById('va-v-code').value.trim();
             if (!vName || !vUni || !vLoc || !vLogin || !vCode) return;
-            const newAcc = { id: `vnd-${Date.now()}`, role: 'vendor', name: vName, university: vUni, location: vLoc, shopTagline: `Verified shop serving ${vUni}.`, isFeatured: false, featuredPlan: '', featuredUntil: '', balance: vBal, loginName: vLogin, code: vCode, avatar: '/images/market_phone_gadget_1795463098991.jpg' };
+            const newAcc = { id: `vnd-${Date.now()}`, role: 'vendor', name: vName, university: vUni, location: vLoc, shopTagline: `Verified shop serving ${vUni}.`, isFeatured: false, featuredPlan: '', featuredUntil: '', balance: vBal, loginName: vLogin, code: vCode, avatar: '' };
             state.accounts.push(newAcc);
             saveState();
             const fb = window.UniNestFirebase;
@@ -5733,7 +6166,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
                       </div>
                     </div>
                     <div>
-                      <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Upload Product Picture *</label>
+                      <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Upload Product Picture (Optional)</label>
                       <input type="file" id="vnd-p-file" accept="image/*" class="hidden">
                       <label for="vnd-p-file" id="vnd-p-upload-box" class="flex items-center justify-between gap-3 p-3 rounded-xl border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-orange-500 bg-slate-50 dark:bg-slate-800/50 cursor-pointer transition">
                         <div class="flex items-center gap-2.5 min-w-0">
@@ -5756,18 +6189,6 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
                           <span class="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 truncate">Ready to publish</span>
                         </div>
                         <button type="button" id="vnd-p-clear-btn" class="px-2.5 py-1 rounded border border-red-300 text-red-600 text-[11px] font-bold cursor-pointer shrink-0">Remove</button>
-                      </div>
-
-                      <div class="mt-2">
-                        <label class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Or quick sample photo (if not uploading a file)</label>
-                        <select id="vnd-p-img" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
-                          <option value="/images/product_campus_food_1795638110492.jpg">Sample: Campus Food Meal Photo</option>
-                          <option value="/images/market_birthday_cake_1795463100629.jpg">Sample: Birthday Cake Photo</option>
-                          <option value="/images/product_laptop_earpods_1795638110378.jpg">Sample: Laptop &amp; Earpods Photo</option>
-                          <option value="/images/market_phone_gadget_1795463098991.jpg">Sample: Power Bank &amp; Phone Gadget Photo</option>
-                          <option value="/images/product_tailor_wear_1795638111570.jpg">Sample: Tailored Senator &amp; Ankara Photo</option>
-                          <option value="/images/product_stylish_shoes_1795638112048.jpg">Sample: Sneakers &amp; Boots Photo</option>
-                        </select>
                       </div>
                     </div>
                     <div>
@@ -5829,7 +6250,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
                       return `
                         <div class="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
                           <div class="flex items-center gap-3 min-w-0">
-                            <img src="${escapeHtml(p.image)}" alt="${escapeHtml(p.title)}" class="w-12 h-10 rounded-lg object-cover shrink-0">
+                            <div class="w-12 h-10 rounded-lg overflow-hidden shrink-0 bg-slate-100 dark:bg-slate-800">${renderProductMediaHtml(p.image, p.title, p.category, true)}</div>
                             <div class="min-w-0">
                               <p class="text-xs font-extrabold text-slate-900 dark:text-white truncate">${escapeHtml(p.title)}</p>
                               <p class="text-[11px] font-mono text-orange-500 font-bold">Market: ₦${Number(p.price).toLocaleString()} · <span class="text-emerald-600">Your Payout: ₦${vBase.toLocaleString()}</span> · <span class="${p.status === 'published' ? 'text-emerald-600' : 'text-red-500'}">${escapeHtml(p.status)}</span></p>
@@ -5979,8 +6400,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
             const title = document.getElementById('vnd-p-title').value.trim();
             const cat = document.getElementById('vnd-p-cat').value;
             const vendorPrice = Number(document.getElementById('vnd-p-price').value || 0);
-            const fallbackImage = document.getElementById('vnd-p-img').value;
-            const image = vndUploadedImage || fallbackImage;
+            const image = vndUploadedImage || '';
             const desc = document.getElementById('vnd-p-desc').value.trim();
             if (!title || vendorPrice <= 0) return;
             const publishedPrice = Math.round(vendorPrice * 1.10);
@@ -6036,14 +6456,29 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
           const scoutUnlocks = Array.isArray(state.scoutPayments) ? state.scoutPayments : [];
           const pendingUnlocks = scoutUnlocks.filter(p => (p.status || 'confirmed') === 'pending_confirmation');
           const pendingBookings = requests.filter(r => r.paymentStatus === 'pending_confirmation' || r.status === 'pending_confirmation');
+          const nonDirectPendingBookings = pendingBookings.filter(r => !String(r.task || '').startsWith('Direct Scout Unlock'));
+          const splitScoutRec = (rec) => {
+            const amt = Number(rec.amount || 3300);
+            const partner = rec.partnerShare !== undefined ? Number(rec.partnerShare) : Math.round(amt / 1.10);
+            const adm = rec.adminCommission !== undefined ? Number(rec.adminCommission) : Math.max(0, amt - partner);
+            return { amt, partner, adm };
+          };
+          const pendingAdmin10 = [...pendingUnlocks, ...nonDirectPendingBookings].reduce((s, r) => s + splitScoutRec(r).adm, 0);
+          const pendingScoutEscrow = [...pendingUnlocks, ...nonDirectPendingBookings].reduce((s, r) => s + splitScoutRec(r).partner, 0);
+          const scoutAdminBal = Number(state.scoutAdminBalance || 0);
           const deskSubmissions = (state.serviceSubmissions || []).filter(s => ['sts', 'student-jobs', 'inquiry'].includes(s.serviceType));
           const pendingConfirmCount = pendingUnlocks.length + pendingBookings.length;
 
           dashContent.innerHTML = `
-            <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="grid grid-cols-2 lg:grid-cols-5 gap-4">
               <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border ${pendingConfirmCount > 0 ? 'border-amber-400 bg-amber-500/5' : 'border-slate-200 dark:border-slate-800'}">
                 <span class="text-xs text-slate-500 dark:text-slate-400">Pending Payment Confirms</span>
                 <p class="font-mono tabular-nums text-2xl font-black text-amber-600 dark:text-amber-400 mt-1">${pendingConfirmCount}</p>
+              </div>
+              <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                <span class="text-xs text-slate-500 dark:text-slate-400">Scouts 10% Admin Balance</span>
+                <p class="font-mono tabular-nums text-2xl font-black text-indigo-600 dark:text-indigo-400 mt-1">₦${scoutAdminBal.toLocaleString()}</p>
+                ${pendingAdmin10 > 0 ? `<span class="block text-[10px] font-bold text-amber-600 dark:text-amber-400 mt-0.5">+₦${pendingAdmin10.toLocaleString()} pending release</span>` : `<span class="block text-[10px] text-slate-400 mt-0.5">Released 10% fees</span>`}
               </div>
               <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
                 <span class="text-xs text-slate-500 dark:text-slate-400">Active Campus Scouts</span>
@@ -6052,6 +6487,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
               <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
                 <span class="text-xs text-slate-500 dark:text-slate-400">Scout Earnings Pool</span>
                 <p class="font-mono tabular-nums text-2xl font-black text-emerald-600 dark:text-emerald-400 mt-1">₦${totalEarnings.toLocaleString()}</p>
+                ${pendingScoutEscrow > 0 ? `<span class="block text-[10px] font-bold text-amber-600 dark:text-amber-400 mt-0.5">+₦${pendingScoutEscrow.toLocaleString()} awaiting release</span>` : ``}
               </div>
               <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
                 <span class="text-xs text-slate-500 dark:text-slate-400">Fresher Scout Bookings</span>
@@ -6062,24 +6498,26 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
               <div class="lg:col-span-5 space-y-6">
                 <div class="rounded-2xl bg-white dark:bg-slate-900 border ${pendingUnlocks.length > 0 ? 'border-amber-400' : 'border-slate-200 dark:border-slate-800'} p-6">
-                  <h2 class="text-base font-black text-slate-950 dark:text-white">Direct Scout Unlock Confirmations (${scoutUnlocks.length})</h2>
-                  <p class="text-xs text-slate-500 dark:text-slate-400 mt-1 mb-3">Confirm fresher UBA transfer before releasing Scout private phone &amp; WhatsApp.</p>
+                  <h2 class="text-base font-black text-slate-950 dark:text-white">Direct Scout Unlock &amp; Hire Confirmations (${scoutUnlocks.length})</h2>
+                  <p class="text-xs text-slate-500 dark:text-slate-400 mt-1 mb-3">Confirm fresher UBA transfer to unlock contact, release base fee to the hired Scout, and credit 10% to Admin.</p>
                   <div class="space-y-2.5 max-h-64 overflow-y-auto pr-1">
                     ${scoutUnlocks.length === 0 ? `<p class="text-xs text-slate-500">No direct Scout unlock payments yet.</p>` : scoutUnlocks.map(p => {
                       const st = p.status || 'confirmed';
+                      const { amt, partner, adm } = splitScoutRec(p);
                       return `
                         <div class="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 text-xs space-y-1.5">
                           <div class="flex items-center justify-between gap-2">
                             <span class="font-extrabold text-slate-950 dark:text-white truncate">${escapeHtml(p.studentName)} → ${escapeHtml(p.scoutName)}</span>
-                            <span class="font-mono font-black text-sky-600 dark:text-sky-400 shrink-0">₦${Number(p.amount || 3000).toLocaleString()}</span>
+                            <span class="font-mono font-black text-sky-600 dark:text-sky-400 shrink-0">₦${amt.toLocaleString()}</span>
                           </div>
+                          <p class="text-[11px] font-mono text-indigo-600 dark:text-indigo-400">Scout Payout: ₦${partner.toLocaleString()} + 10% Admin: ₦${adm.toLocaleString()}</p>
                           <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">Ref: ${escapeHtml(p.paymentRef)} · ${escapeHtml(p.studentPhone || '')}</p>
                           ${st === 'pending_confirmation' ? `
                             <div class="flex gap-2 pt-1">
-                              <button type="button" data-sa-unlock-act="confirmed" data-unlock-id="${escapeHtml(p.id)}" class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold cursor-pointer">Confirm Payment &amp; Unlock ✓</button>
+                              <button type="button" data-sa-unlock-act="confirmed" data-unlock-id="${escapeHtml(p.id)}" class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold cursor-pointer">Confirm &amp; Release Split ✓</button>
                               <button type="button" data-sa-unlock-act="rejected" data-unlock-id="${escapeHtml(p.id)}" class="px-3 py-1 rounded-lg bg-red-600 hover:bg-red-700 text-white text-[11px] font-bold cursor-pointer">Reject ✕</button>
                             </div>
-                          ` : `<span class="inline-block text-[10px] font-bold uppercase ${st === 'confirmed' ? 'text-emerald-600' : 'text-red-500'}">${escapeHtml(st)}</span>`}
+                          ` : `<span class="inline-block text-[10px] font-bold uppercase ${st === 'confirmed' ? 'text-emerald-600' : 'text-red-500'}">${st === 'confirmed' ? `Confirmed · Scout ₦${partner.toLocaleString()} / Admin ₦${adm.toLocaleString()}` : escapeHtml(st)}</span>`}
                         </div>
                       `;
                     }).join('')}
@@ -6088,7 +6526,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
 
                 <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6">
                   <h2 class="text-base font-black text-slate-950 dark:text-white">Add Campus Scout &amp; Generate Code</h2>
-                  <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Register a verified senior student Scout and generate their login code.</p>
+                  <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Register a verified senior student Scout. UniNest adds +10% automatically to the published student unlock fee.</p>
                   <form id="scout-admin-create-form" class="mt-4 space-y-3">
                     <div>
                       <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Scout Full Name *</label>
@@ -6110,9 +6548,12 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
                         <input type="tel" id="sct-a-phone" required placeholder="+234 806 000 0000" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
                       </div>
                       <div>
-                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Unlock Fee (₦) *</label>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Scout Base Fee (₦) *</label>
                         <input type="number" id="sct-a-fee" required value="3000" min="500" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono text-slate-900 dark:text-white">
                       </div>
+                    </div>
+                    <div id="sct-a-fee-preview" class="p-2.5 rounded-lg bg-sky-500/10 border border-sky-500/25 text-[11px] font-semibold text-sky-700 dark:text-sky-300">
+                      Published Student Fee (+10%): <strong class="font-mono">₦3,300</strong> · Scout Gets: <strong class="font-mono">₦3,000</strong> · Admin 10%: <strong class="font-mono">₦300</strong>
                     </div>
                     <div>
                       <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Short Bio *</label>
@@ -6148,6 +6589,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
                       const isDone = req.status === 'completed';
                       const isPendingPay = req.paymentStatus === 'pending_confirmation' || req.status === 'pending_confirmation';
                       const isRejectedPay = req.paymentStatus === 'rejected' || req.status === 'rejected';
+                      const { amt, partner, adm } = splitScoutRec(req);
                       return `
                         <div class="p-4 rounded-xl border ${isPendingPay ? 'border-amber-400 bg-amber-500/5' : 'border-slate-200 dark:border-slate-800'} space-y-2.5">
                           <div class="flex flex-wrap items-start justify-between gap-2">
@@ -6160,10 +6602,10 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
                             </span>
                           </div>
                           <p class="text-xs text-slate-700 dark:text-slate-300"><strong>Task:</strong> ${escapeHtml(req.task)}${req.notes ? ` — ${escapeHtml(req.notes)}` : ''}</p>
-                          <p class="text-[11px] font-mono text-emerald-600 dark:text-emerald-400">₦${Number(req.amount || 3000).toLocaleString()} · Ref: ${escapeHtml(req.paymentRef)}</p>
+                          <p class="text-[11px] font-mono text-emerald-600 dark:text-emerald-400">₦${amt.toLocaleString()} (Scout: ₦${partner.toLocaleString()} + 10% Admin: ₦${adm.toLocaleString()}) · Ref: ${escapeHtml(req.paymentRef)}</p>
                           ${isPendingPay ? `
                             <div class="flex gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-                              <button type="button" data-sa-book-act="confirmed" data-book-id="${escapeHtml(req.id)}" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold cursor-pointer">Confirm Payment ✓</button>
+                              <button type="button" data-sa-book-act="confirmed" data-book-id="${escapeHtml(req.id)}" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold cursor-pointer">${req.assignedScoutId ? 'Confirm &amp; Release Split ✓' : 'Confirm Payment ✓'}</button>
                               <button type="button" data-sa-book-act="rejected" data-book-id="${escapeHtml(req.id)}" class="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-[11px] font-bold cursor-pointer">Reject ✕</button>
                             </div>
                           ` : (!isDone && !isRejectedPay) ? `
@@ -6184,13 +6626,16 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
                 <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6">
                   <h2 class="text-base font-black text-slate-950 dark:text-white mb-4">Registered Campus Scouts &amp; Earnings Updater</h2>
                   <div class="space-y-3">
-                    ${scouts.map(s => `
+                    ${scouts.map(s => {
+                      const pubFee = Number(s.unlockFee || 3300);
+                      const baseFee = Number(s.baseFee || Math.round(pubFee / 1.10));
+                      return `
                       <div class="p-4 rounded-xl border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div class="flex items-start gap-3 min-w-0">
-                          <img src="${escapeHtml(s.avatar || '/images/uninest_brand_ambassador_1788917779386.jpg')}" alt="${escapeHtml(s.name)}" class="w-11 h-11 rounded-xl object-cover object-top shrink-0 border border-slate-200 dark:border-slate-700">
+                          ${renderAvatarBoxHtml(s.avatar, s.name, 'w-11 h-11 rounded-xl shrink-0 border border-slate-200 dark:border-slate-700', 'text-xs bg-sky-600')}
                           <div class="min-w-0">
                             <p class="text-sm font-extrabold text-slate-950 dark:text-white truncate">${escapeHtml(s.name)}</p>
-                            <p class="text-[11px] text-slate-500 dark:text-slate-400">${escapeHtml(s.location)} · ${escapeHtml(s.specialty || 'Campus Clearance')}</p>
+                            <p class="text-[11px] text-slate-500 dark:text-slate-400">${escapeHtml(s.location)} · Published: <strong class="font-mono text-sky-600 dark:text-sky-400">₦${pubFee.toLocaleString()}</strong> (Base: ₦${baseFee.toLocaleString()})</p>
                             <p class="text-[11px] text-slate-500 dark:text-slate-400">Login: <strong class="text-slate-800 dark:text-slate-200 font-mono">${escapeHtml(s.loginName)}</strong> / <strong class="text-sky-600 dark:text-sky-400 font-mono">${escapeHtml(s.code)}</strong> · Earnings: <strong class="text-emerald-600 dark:text-emerald-400 font-mono">₦${Number(s.balance || 0).toLocaleString()}</strong></p>
                           </div>
                         </div>
@@ -6205,7 +6650,8 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
                           </form>
                         </div>
                       </div>
-                    `).join('')}
+                    `;
+                    }).join('')}
                   </div>
                 </div>
 
@@ -6240,17 +6686,55 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
               const nextSt = btn.getAttribute('data-sa-unlock-act');
               if (!p || (p.status || 'confirmed') !== 'pending_confirmation') return;
               p.status = nextSt;
-              if (nextSt === 'confirmed' && p.scoutId && !state.unlockedScoutIds.includes(p.scoutId)) {
-                state.unlockedScoutIds.push(p.scoutId);
+              const hiredScout = scouts.find(sc => sc.id === p.scoutId) || null;
+              const pairedBooking = (state.scoutRequests || []).find(r =>
+                r.assignedScoutId === p.scoutId &&
+                r.paymentRef === p.paymentRef &&
+                (r.paymentStatus === 'pending_confirmation' || r.status === 'pending_confirmation')
+              ) || null;
+              const { partner: payout, adm: adminFee } = splitScoutRec(p);
+              if (nextSt === 'confirmed') {
+                if (p.scoutId && !state.unlockedScoutIds.includes(p.scoutId)) {
+                  state.unlockedScoutIds.push(p.scoutId);
+                }
+                state.scoutAdminBalance = Number(state.scoutAdminBalance || 0) + adminFee;
+                if (hiredScout) {
+                  hiredScout.balance = Number(hiredScout.balance || 0) + payout;
+                  if (!Array.isArray(hiredScout.history)) hiredScout.history = [];
+                  const txId = `stx-ul-${String(p.id || Date.now()).replace(/[^a-zA-Z0-9_\-]/g, '_')}`;
+                  if (!hiredScout.history.some(h => h.id === txId)) {
+                    hiredScout.history.unshift({
+                      id: txId,
+                      date: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }),
+                      amount: payout,
+                      balanceAfter: hiredScout.balance,
+                      channel: p.paymentRef || 'UBA · 2150445461',
+                      note: `Base fee released (₦${payout.toLocaleString()} Scout · ₦${adminFee.toLocaleString()} Admin 10%) for ${p.studentName || 'Student'}`,
+                      type: 'credit'
+                    });
+                  }
+                }
+                if (pairedBooking) {
+                  pairedBooking.paymentStatus = 'confirmed';
+                  pairedBooking.status = 'assigned';
+                }
+              } else if (pairedBooking) {
+                pairedBooking.paymentStatus = 'rejected';
+                pairedBooking.status = 'rejected';
               }
               saveState();
               const fb = window.UniNestFirebase;
               if (fb && latestCloudSnap?.user?.isAdmin && typeof fb.confirmScoutUnlock === 'function') {
-                await fb.confirmScoutUnlock(p, nextSt);
+                await fb.confirmScoutUnlock(p, nextSt, hiredScout, pairedBooking);
                 if (nextSt === 'confirmed' && p.scoutId) void fb.fetchPrivateContact('scout', p.scoutId);
               }
               renderDashboardByRole(user);
-              showToast(nextSt === 'confirmed' ? 'Scout Contact Unlocked!' : 'Unlock Rejected', `${p.studentName} request updated.`);
+              showToast(
+                nextSt === 'confirmed' ? 'Payment Confirmed & Released!' : 'Unlock Rejected',
+                nextSt === 'confirmed' && hiredScout
+                  ? `Contact unlocked · ₦${payout.toLocaleString()} released to ${hiredScout.name} & ₦${adminFee.toLocaleString()} (10%) to Admin.`
+                  : `${p.studentName} request updated.`
+              );
             });
           });
 
@@ -6259,15 +6743,45 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
               const req = (state.scoutRequests || []).find(r => r.id === btn.getAttribute('data-book-id'));
               const nextSt = btn.getAttribute('data-sa-book-act');
               if (!req) return;
+              const wasConfirmed = req.paymentStatus === 'confirmed';
               req.paymentStatus = nextSt;
               req.status = nextSt === 'rejected' ? 'rejected' : (req.assignedScoutId ? 'assigned' : 'paid_pending');
+              const assignedScout = req.assignedScoutId ? (scouts.find(sc => sc.id === req.assignedScoutId) || null) : null;
+              const isDirectUnlockBooking = String(req.task || '').startsWith('Direct Scout Unlock');
+              const { partner: payout, adm: adminFee } = splitScoutRec(req);
+              if (nextSt === 'confirmed' && !isDirectUnlockBooking && !wasConfirmed) {
+                state.scoutAdminBalance = Number(state.scoutAdminBalance || 0) + adminFee;
+                if (assignedScout) {
+                  const txId = `stx-bk-${String(req.id).replace(/[^a-zA-Z0-9_\-]/g, '_')}`;
+                  if (!Array.isArray(assignedScout.history)) assignedScout.history = [];
+                  if (!assignedScout.history.some(h => h.id === txId)) {
+                    assignedScout.balance = Number(assignedScout.balance || 0) + payout;
+                    assignedScout.history.unshift({
+                      id: txId,
+                      date: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }),
+                      amount: payout,
+                      balanceAfter: assignedScout.balance,
+                      channel: req.paymentRef || 'UBA · 2150445461',
+                      note: `Base fee released (₦${payout.toLocaleString()} Scout · ₦${adminFee.toLocaleString()} Admin 10%) for ${req.fresherName || 'Fresher'}`,
+                      type: 'credit'
+                    });
+                  }
+                }
+              }
               saveState();
               const fb = window.UniNestFirebase;
               if (fb && latestCloudSnap?.user?.isAdmin && typeof fb.confirmScoutBookingPayment === 'function') {
-                await fb.confirmScoutBookingPayment(req, nextSt);
+                await fb.confirmScoutBookingPayment(req, nextSt, assignedScout);
               }
               renderDashboardByRole(user);
-              showToast(nextSt === 'confirmed' ? 'Booking Confirmed!' : 'Booking Rejected', `${req.fresherName}'s booking status updated.`);
+              showToast(
+                nextSt === 'confirmed' ? 'Booking Confirmed!' : 'Booking Rejected',
+                nextSt === 'confirmed' && assignedScout && !isDirectUnlockBooking
+                  ? `₦${payout.toLocaleString()} released to ${assignedScout.name} & ₦${adminFee.toLocaleString()} (10%) to Admin.`
+                  : nextSt === 'confirmed' && !isDirectUnlockBooking
+                    ? `Payment confirmed & ₦${adminFee.toLocaleString()} (10%) added to Scouts Admin balance.`
+                    : `${req.fresherName}'s booking status updated.`
+              );
             });
           });
 
@@ -6287,13 +6801,25 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
             });
           });
 
+          const sctAdminFeeInput = document.getElementById('sct-a-fee');
+          const sctAdminFeePreview = document.getElementById('sct-a-fee-preview');
+          if (sctAdminFeeInput && sctAdminFeePreview) {
+            sctAdminFeeInput.addEventListener('input', () => {
+              const b = Math.max(0, Number(sctAdminFeeInput.value || 0));
+              const pub = Math.round(b * 1.10);
+              const adm = Math.max(0, pub - b);
+              sctAdminFeePreview.innerHTML = `Published Student Fee (+10%): <strong class="font-mono">₦${pub.toLocaleString()}</strong> · Scout Gets: <strong class="font-mono">₦${b.toLocaleString()}</strong> · Admin 10%: <strong class="font-mono">₦${adm.toLocaleString()}</strong>`;
+            });
+          }
+
           document.getElementById('scout-admin-create-form')?.addEventListener('submit', async (e) => {
             e.preventDefault();
             const name = document.getElementById('sct-a-name').value.trim();
             const uni = document.getElementById('sct-a-uni').value.trim();
             const specialty = document.getElementById('sct-a-spec').value.trim();
             const phone = document.getElementById('sct-a-phone').value.trim();
-            const unlockFee = Number(document.getElementById('sct-a-fee').value || 3000);
+            const baseFee = Math.max(500, Number(document.getElementById('sct-a-fee').value || 3000));
+            const unlockFee = Math.round(baseFee * 1.10);
             const bio = document.getElementById('sct-a-bio').value.trim();
             const balance = Number(document.getElementById('sct-a-bal').value || 0);
             const loginName = document.getElementById('sct-a-login').value.trim().toLowerCase();
@@ -6307,9 +6833,9 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
               id: `sct-${Date.now()}`, role: 'scout', name, location: uni, specialty: specialty || 'Clearance & Campus Support',
               phone: phone || '+234 903 984 7154', whatsapp: String(phone || '2349039847154').replace(/\D/g, ''),
               bio: bio || 'Verified UniNest Campus Scout assisting freshers with clearance and orientation.',
-              unlockFee, active: true, reviews: [],
+              baseFee, unlockFee, active: true, reviews: [],
               balance, jobsCompleted: 0, loginName, code,
-              avatar: '/images/uninest_brand_ambassador_1788917779386.jpg', history
+              avatar: '', history
             };
             state.accounts.push(newScout);
             saveState();
@@ -6318,7 +6844,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
               await fb.addCampusScout(newScout, history[0]);
             }
             renderDashboardByRole(user);
-            showToast('Campus Scout Published', `${name} is now live on Scouts page (${loginName} / ${code}).`);
+            showToast('Campus Scout Published', `${name} published at ₦${unlockFee.toLocaleString()} (Base ₦${baseFee.toLocaleString()} + 10% Admin).`);
           });
 
           dashContent.querySelectorAll('[data-sct-toggle]').forEach(btn => {
@@ -6392,30 +6918,43 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
             btn.addEventListener('click', async () => {
               const req = (state.scoutRequests || []).find(r => r.id === btn.getAttribute('data-sct-complete'));
               if (!req) return;
+              const wasAlreadyPaid = req.paymentStatus === 'confirmed';
               req.status = 'completed';
               const targetScout = scouts.find(sc => sc.id === req.assignedScoutId) || scouts[0];
+              let shouldCreditPayout = false;
+              let shouldCreditAdmin = false;
+              const { partner: payout, adm: adminFee } = splitScoutRec(req);
               if (targetScout) {
                 targetScout.jobsCompleted = Number(targetScout.jobsCompleted || 0) + 1;
-                const payout = 2500;
-                targetScout.balance = Number(targetScout.balance || 0) + payout;
+                const txId = `stx-bk-${String(req.id).replace(/[^a-zA-Z0-9_\-]/g, '_')}`;
+                const isDirectUnlockBooking = String(req.task || '').startsWith('Direct Scout Unlock');
                 if (!Array.isArray(targetScout.history)) targetScout.history = [];
-                targetScout.history.unshift({
-                  id: `stx-${Date.now()}`,
-                  date: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }),
-                  amount: payout,
-                  balanceAfter: targetScout.balance,
-                  channel: 'On-site Fresher Escort',
-                  note: `Completed clearance help for ${req.fresherName}`,
-                  type: 'credit'
-                });
+                if (!isDirectUnlockBooking && !targetScout.history.some(h => h.id === txId)) {
+                  shouldCreditPayout = true;
+                  if (!wasAlreadyPaid) {
+                    shouldCreditAdmin = true;
+                    req.paymentStatus = 'confirmed';
+                    state.scoutAdminBalance = Number(state.scoutAdminBalance || 0) + adminFee;
+                  }
+                  targetScout.balance = Number(targetScout.balance || 0) + payout;
+                  targetScout.history.unshift({
+                    id: txId,
+                    date: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }),
+                    amount: payout,
+                    balanceAfter: targetScout.balance,
+                    channel: req.paymentRef || 'On-site Fresher Escort',
+                    note: `Completed clearance help for ${req.fresherName} (Scout ₦${payout.toLocaleString()} · Admin ₦${adminFee.toLocaleString()})`,
+                    type: 'credit'
+                  });
+                }
               }
               saveState();
               const fb = window.UniNestFirebase;
               if (fb && latestCloudSnap?.user?.isAdmin && targetScout && typeof fb.completeScoutBooking === 'function') {
-                await fb.completeScoutBooking(req, targetScout);
+                await fb.completeScoutBooking(req, targetScout, shouldCreditPayout, shouldCreditAdmin);
               }
               renderDashboardByRole(user);
-              showToast('Booking Completed', `${req.fresherName}'s request marked completed.`);
+              showToast('Booking Completed', shouldCreditPayout && targetScout ? `${req.fresherName}'s booking completed & ₦${payout.toLocaleString()} released to ${targetScout.name}.` : `${req.fresherName}'s request marked completed.`);
             });
           });
           return;
@@ -6430,12 +6969,19 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
             return isPaid && (!r.assignedScoutId || r.assignedScoutId === user.id);
           });
           const completedCount = Number(user.jobsCompleted || 0);
+          const sBase = Number(user.baseFee || (user.unlockFee ? Math.round(Number(user.unlockFee) / 1.10) : 3000));
+          const sPub = Number(user.unlockFee || Math.round(sBase * 1.10));
 
           dashContent.innerHTML = `
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
                 <span class="text-xs text-slate-500 dark:text-slate-400">Available Earnings Balance</span>
                 <p class="font-mono tabular-nums text-3xl font-black text-emerald-600 dark:text-emerald-400 mt-1">₦${bal.toLocaleString()}</p>
+              </div>
+              <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                <span class="text-xs text-slate-500 dark:text-slate-400">My Base → Published Fee (+10%)</span>
+                <p class="font-mono tabular-nums text-lg font-black text-sky-600 dark:text-sky-400 mt-1">₦${sBase.toLocaleString()} → ₦${sPub.toLocaleString()}</p>
+                <span class="block text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">You get ₦${sBase.toLocaleString()} · Admin 10%: ₦${(sPub - sBase).toLocaleString()}</span>
               </div>
               <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
                 <span class="text-xs text-slate-500 dark:text-slate-400">Campus &amp; Focus Area</span>
@@ -6446,6 +6992,26 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
                 <span class="text-xs text-slate-500 dark:text-slate-400">Completed Clearance Jobs</span>
                 <p class="font-mono tabular-nums text-2xl font-black text-sky-600 dark:text-sky-400 mt-1">${completedCount}</p>
               </div>
+            </div>
+
+            <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <div>
+                  <h2 class="text-base font-black text-slate-950 dark:text-white">Set My Escort Base Fee (+10% Published Automatically)</h2>
+                  <p class="text-xs text-slate-500 dark:text-slate-400">Enter your base payout fee. Students pay +10% on the Scouts page, and Scouts Admin releases your full base fee to you once confirmed.</p>
+                </div>
+              </div>
+              <form id="sct-fee-form" class="flex flex-col sm:flex-row sm:items-center gap-3">
+                <div class="sm:w-56">
+                  <input type="number" id="sct-my-base-fee" required min="500" value="${sBase}" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono font-bold text-slate-900 dark:text-white">
+                </div>
+                <div id="sct-my-fee-preview" class="flex-1 px-3 py-2 rounded-lg bg-sky-500/10 border border-sky-500/25 text-xs font-semibold text-sky-700 dark:text-sky-300">
+                  Published Fee: <strong class="font-mono">₦${sPub.toLocaleString()}</strong> · You Get: <strong class="font-mono">₦${sBase.toLocaleString()}</strong> · Admin 10%: <strong class="font-mono">₦${(sPub - sBase).toLocaleString()}</strong>
+                </div>
+                <button type="submit" class="px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold uppercase cursor-pointer whitespace-nowrap">
+                  Update Fee
+                </button>
+              </form>
             </div>
 
             <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6">
@@ -6527,32 +7093,41 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
             </div>
           `;
 
+          const sctMyBaseInput = document.getElementById('sct-my-base-fee');
+          const sctMyFeePreview = document.getElementById('sct-my-fee-preview');
+          if (sctMyBaseInput && sctMyFeePreview) {
+            sctMyBaseInput.addEventListener('input', () => {
+              const b = Math.max(0, Number(sctMyBaseInput.value || 0));
+              const pub = Math.round(b * 1.10);
+              const adm = Math.max(0, pub - b);
+              sctMyFeePreview.innerHTML = `Published Fee: <strong class="font-mono">₦${pub.toLocaleString()}</strong> · You Get: <strong class="font-mono">₦${b.toLocaleString()}</strong> · Admin 10%: <strong class="font-mono">₦${adm.toLocaleString()}</strong>`;
+            });
+          }
+
+          document.getElementById('sct-fee-form')?.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const newBase = Math.max(500, Number(document.getElementById('sct-my-base-fee').value || 3000));
+            const newPub = Math.round(newBase * 1.10);
+            user.baseFee = newBase;
+            user.unlockFee = newPub;
+            saveState();
+            const fb = window.UniNestFirebase;
+            if (fb && latestCloudSnap?.user && typeof fb.updateScoutFee === 'function') {
+              await fb.updateScoutFee(user.id, newBase, newPub);
+            }
+            renderDashboardByRole(user);
+            showToast('Scout Fee Updated', `Published unlock fee is now ₦${newPub.toLocaleString()} (Base ₦${newBase.toLocaleString()} + 10% Admin).`);
+          });
+
           dashContent.querySelectorAll('[data-scout-done]').forEach(btn => {
-            btn.addEventListener('click', async () => {
+            btn.addEventListener('click', () => {
               const req = (state.scoutRequests || []).find(r => r.id === btn.getAttribute('data-scout-done'));
               if (!req || req.status === 'completed') return;
               req.status = 'completed';
               req.assignedScoutId = user.id;
-              user.jobsCompleted = Number(user.jobsCompleted || 0) + 1;
-              const payout = 2500;
-              user.balance = Number(user.balance || 0) + payout;
-              if (!Array.isArray(user.history)) user.history = [];
-              user.history.unshift({
-                id: `stx-${Date.now()}`,
-                date: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }),
-                amount: payout,
-                balanceAfter: user.balance,
-                channel: 'On-site Fresher Escort',
-                note: `Completed clearance help for ${req.fresherName}`,
-                type: 'credit'
-              });
               saveState();
-              const fb = window.UniNestFirebase;
-              if (fb && latestCloudSnap?.user && typeof fb.completeScoutBooking === 'function') {
-                await fb.completeScoutBooking(req, user);
-              }
               renderDashboardByRole(user);
-              showToast('Job Completed!', `₦${payout.toLocaleString()} added to your Campus Scout earnings.`);
+              showToast('Marked Escort Done', 'Scouts Admin confirms payment & releases your earnings to your balance.');
             });
           });
           return;
@@ -6562,12 +7137,44 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
         if (user.role === 'project_helper_admin') {
           const payments = Array.isArray(state.helperPayments) ? state.helperPayments : [];
           const pendingHelperUnlocks = payments.filter(p => (p.status || 'confirmed') === 'pending_confirmation');
+          const splitHelperRec = (rec) => {
+            const amt = Number(rec.amount || 5500);
+            const partner = rec.partnerShare !== undefined ? Number(rec.partnerShare) : Math.round(amt / 1.10);
+            const adm = rec.adminCommission !== undefined ? Number(rec.adminCommission) : Math.max(0, amt - partner);
+            return { amt, partner, adm };
+          };
+          const pendingAdmin10 = pendingHelperUnlocks.reduce((s, r) => s + splitHelperRec(r).adm, 0);
+          const pendingHelperEscrow = pendingHelperUnlocks.reduce((s, r) => s + splitHelperRec(r).partner, 0);
+          const helperAdminBal = Number(state.helperAdminBalance || 0);
+          const helperAccounts = (state.accounts || []).filter(a => a.role === 'project_helper');
+          const totalHelperBalances = helperAccounts.reduce((s, a) => s + Number(a.balance || 0), 0);
           const projectDesks = (state.serviceSubmissions || []).filter(s => s.serviceType === 'project-work');
           dashContent.innerHTML = `
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+              <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border ${pendingHelperUnlocks.length > 0 ? 'border-amber-400 bg-amber-500/5' : 'border-slate-200 dark:border-slate-800'}">
+                <span class="text-xs text-slate-500 dark:text-slate-400">Pending Helper Unlocks</span>
+                <p class="font-mono tabular-nums text-2xl font-black text-amber-600 dark:text-amber-400 mt-1">${pendingHelperUnlocks.length}</p>
+              </div>
+              <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                <span class="text-xs text-slate-500 dark:text-slate-400">Helpers 10% Admin Balance</span>
+                <p class="font-mono tabular-nums text-2xl font-black text-indigo-600 dark:text-indigo-400 mt-1">₦${helperAdminBal.toLocaleString()}</p>
+                ${pendingAdmin10 > 0 ? `<span class="block text-[10px] font-bold text-amber-600 dark:text-amber-400 mt-0.5">+₦${pendingAdmin10.toLocaleString()} pending release</span>` : `<span class="block text-[10px] text-slate-400 mt-0.5">Released 10% fees</span>`}
+              </div>
+              <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                <span class="text-xs text-slate-500 dark:text-slate-400">Combined Helper Balances</span>
+                <p class="font-mono tabular-nums text-2xl font-black text-emerald-600 dark:text-emerald-400 mt-1">₦${totalHelperBalances.toLocaleString()}</p>
+                ${pendingHelperEscrow > 0 ? `<span class="block text-[10px] font-bold text-amber-600 dark:text-amber-400 mt-0.5">+₦${pendingHelperEscrow.toLocaleString()} awaiting release</span>` : ``}
+              </div>
+              <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                <span class="text-xs text-slate-500 dark:text-slate-400">Posted Project Helpers</span>
+                <p class="font-mono tabular-nums text-2xl font-black text-slate-950 dark:text-white mt-1">${state.projectHelpers.length}</p>
+              </div>
+            </div>
+
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
               <div class="lg:col-span-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6">
                 <h2 class="text-base font-black text-slate-950 dark:text-white">Post Project Helper &amp; Create Code</h2>
-                <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Posted helpers appear on the Projects page with their picture, locked direct contact, &amp; public reviews.</p>
+                <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Posted helpers appear on the Projects page. UniNest adds +10% automatically to the published student unlock fee.</p>
                 <form id="pha-add-form" class="mt-4 space-y-3">
                   <div>
                     <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Helper Full Name &amp; Degree *</label>
@@ -6579,9 +7186,12 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
                       <input type="text" id="pha-campus" required placeholder="e.g., NDU / Amassoma" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
                     </div>
                     <div>
-                      <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Unlock Fee (₦) *</label>
-                      <input type="number" id="pha-fee" required value="5000" min="1000" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono text-slate-900 dark:text-white">
+                      <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Helper Base Fee (₦) *</label>
+                      <input type="number" id="pha-fee" required value="5000" min="500" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono text-slate-900 dark:text-white">
                     </div>
+                  </div>
+                  <div id="pha-fee-preview" class="p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/25 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                    Published Student Fee (+10%): <strong class="font-mono">₦5,500</strong> · Helper Gets: <strong class="font-mono">₦5,000</strong> · Admin 10%: <strong class="font-mono">₦500</strong>
                   </div>
                   <div class="grid grid-cols-2 gap-3">
                     <div>
@@ -6594,19 +7204,11 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
                     </div>
                   </div>
                   <div>
-                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Upload Helper Portrait or Pick Sample</label>
-                    <div class="grid grid-cols-2 gap-2">
-                      <label for="pha-photo-file" class="px-3 py-2 rounded-lg border border-dashed border-slate-300 dark:border-slate-700 hover:border-emerald-500 bg-slate-50 dark:bg-slate-800/60 text-xs font-bold text-center text-slate-700 dark:text-slate-200 cursor-pointer truncate">
-                        <span id="pha-photo-label">Upload Photo</span>
-                      </label>
-                      <input type="file" id="pha-photo-file" accept="image/*" class="hidden">
-                      <select id="pha-photo" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
-                        <option value="/images/uninest_brand_rep_1789411622796.jpg">Sample Portrait 1</option>
-                        <option value="/images/uninest_brand_ambassador_1788917779386.jpg">Sample Portrait 2</option>
-                        <option value="/images/uninest_brand_girl_1788917274127.jpg">Sample Portrait 3</option>
-                        <option value="/images/uninest_ndu_ambassador_1789306544034.jpg">Sample Portrait 4</option>
-                      </select>
-                    </div>
+                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Upload Helper Portrait (Optional)</label>
+                    <label for="pha-photo-file" class="block w-full px-3 py-2.5 rounded-lg border border-dashed border-slate-300 dark:border-slate-700 hover:border-emerald-500 bg-slate-50 dark:bg-slate-800/60 text-xs font-bold text-center text-slate-700 dark:text-slate-200 cursor-pointer truncate">
+                      <span id="pha-photo-label">Upload Helper Photo (JPG, PNG, WebP)</span>
+                    </label>
+                    <input type="file" id="pha-photo-file" accept="image/*" class="hidden">
                   </div>
                   <div>
                     <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Specialty / Subjects *</label>
@@ -6635,26 +7237,28 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
               <div class="lg:col-span-7 space-y-6">
                 <div class="rounded-2xl bg-white dark:bg-slate-900 border ${pendingHelperUnlocks.length > 0 ? 'border-amber-400' : 'border-slate-200 dark:border-slate-800'} p-6">
                   <h2 class="text-base font-black text-slate-950 dark:text-white mb-1">Contact Unlock Payments (${payments.length}) ${pendingHelperUnlocks.length > 0 ? `· <span class="text-amber-600">${pendingHelperUnlocks.length} Pending</span>` : ''}</h2>
-                  <p class="text-xs text-slate-500 dark:text-slate-400 mb-3">Confirm student UBA transfer before private helper phone, WhatsApp &amp; email unlock.</p>
+                  <p class="text-xs text-slate-500 dark:text-slate-400 mb-3">Confirm student UBA transfer to unlock private helper contact, release helper share, and credit 10% to Admin.</p>
                   ${payments.length === 0 ? `<p class="text-xs text-slate-500 dark:text-slate-400">No contact unlock payments recorded yet.</p>` : `
                     <div class="space-y-2.5 max-h-72 overflow-y-auto pr-1">
                       ${payments.map(p => {
                         const st = p.status || 'confirmed';
+                        const { amt, partner, adm } = splitHelperRec(p);
                         return `
                           <div class="p-3 rounded-xl ${st === 'pending_confirmation' ? 'bg-amber-500/10 border-amber-500/30' : 'bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-800'} border space-y-2 text-xs">
                             <div class="flex items-center justify-between gap-3">
                               <div class="min-w-0">
                                 <p class="font-extrabold text-slate-900 dark:text-white truncate">${escapeHtml(p.studentName)} → ${escapeHtml(p.helperName)}</p>
+                                <p class="text-[11px] font-mono text-indigo-600 dark:text-indigo-400">Helper Share: ₦${partner.toLocaleString()} + 10% Admin: ₦${adm.toLocaleString()}</p>
                                 <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">Ref: ${escapeHtml(p.paymentRef)} · ${escapeHtml(p.studentPhone || '')} · ${escapeHtml(p.createdAt)}</p>
                               </div>
                               <div class="text-right shrink-0">
-                                <span class="font-mono font-black text-emerald-600 dark:text-emerald-400 block">₦${Number(p.amount || 5000).toLocaleString()}</span>
+                                <span class="font-mono font-black text-emerald-600 dark:text-emerald-400 block">₦${amt.toLocaleString()}</span>
                                 <span class="text-[10px] font-bold uppercase ${st === 'confirmed' ? 'text-emerald-600' : st === 'rejected' ? 'text-red-500' : 'text-amber-600'}">${escapeHtml(st.replace('_', ' '))}</span>
                               </div>
                             </div>
                             ${st === 'pending_confirmation' ? `
                               <div class="flex gap-2 pt-1">
-                                <button type="button" data-pha-unlock-act="confirmed" data-unlock-id="${escapeHtml(p.id)}" class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold cursor-pointer">Confirm Payment &amp; Unlock ✓</button>
+                                <button type="button" data-pha-unlock-act="confirmed" data-unlock-id="${escapeHtml(p.id)}" class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold cursor-pointer">Confirm &amp; Release Split ✓</button>
                                 <button type="button" data-pha-unlock-act="rejected" data-unlock-id="${escapeHtml(p.id)}" class="px-3 py-1 rounded-lg bg-red-600 hover:bg-red-700 text-white text-[11px] font-bold cursor-pointer">Reject ✕</button>
                               </div>
                             ` : ''}
@@ -6670,14 +7274,16 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
                   <div class="space-y-3">
                     ${state.projectHelpers.map(h => {
                       const acc = state.accounts.find(a => a.helperId === h.id);
+                      const pubFee = Number(h.unlockFee || 5500);
+                      const baseFee = Number(h.baseFee || Math.round(pubFee / 1.10));
                       return `
                         <div class="p-4 rounded-xl border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
                           <div class="flex items-center gap-3 min-w-0">
-                            <img src="${escapeHtml(h.photo)}" alt="${escapeHtml(h.name)}" class="w-12 h-12 rounded-xl object-cover object-top shrink-0">
+                            ${renderAvatarBoxHtml(h.photo, h.name, 'w-12 h-12 rounded-xl shrink-0 border border-slate-200 dark:border-slate-700', 'text-xs bg-emerald-600')}
                             <div class="min-w-0">
                               <p class="text-xs font-extrabold text-slate-900 dark:text-white truncate">${escapeHtml(h.name)}</p>
-                              <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">${escapeHtml(h.campus)} · Unlock ₦${Number(h.unlockFee || 5000).toLocaleString()} · ${(h.reviews || []).length} reviews</p>
-                              ${acc ? `<p class="text-[11px] font-mono text-emerald-600 dark:text-emerald-400 font-bold">Login: ${escapeHtml(acc.loginName)} / ${escapeHtml(acc.code)}</p>` : ''}
+                              <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">${escapeHtml(h.campus)} · Published ₦${pubFee.toLocaleString()} (Base ₦${baseFee.toLocaleString()}) · ${(h.reviews || []).length} reviews</p>
+                              ${acc ? `<p class="text-[11px] font-mono text-emerald-600 dark:text-emerald-400 font-bold">Login: ${escapeHtml(acc.loginName)} / ${escapeHtml(acc.code)} · Wallet: ₦${Number(acc.balance || 0).toLocaleString()}</p>` : ''}
                             </div>
                           </div>
                           <button type="button" data-pha-toggle="${escapeHtml(h.id)}" class="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${h.active !== false ? 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200' : 'bg-emerald-600 text-white'}">
@@ -6720,17 +7326,30 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
               const nextSt = btn.getAttribute('data-pha-unlock-act');
               if (!p || (p.status || 'confirmed') !== 'pending_confirmation') return;
               p.status = nextSt;
-              if (nextSt === 'confirmed' && p.helperId && !state.unlockedHelperIds.includes(p.helperId)) {
-                state.unlockedHelperIds.push(p.helperId);
+              const helperAcc = state.accounts.find(a => a.role === 'project_helper' && a.helperId === p.helperId) || null;
+              const { partner: payout, adm: adminFee } = splitHelperRec(p);
+              if (nextSt === 'confirmed') {
+                if (p.helperId && !state.unlockedHelperIds.includes(p.helperId)) {
+                  state.unlockedHelperIds.push(p.helperId);
+                }
+                state.helperAdminBalance = Number(state.helperAdminBalance || 0) + adminFee;
+                if (helperAcc) {
+                  helperAcc.balance = Number(helperAcc.balance || 0) + payout;
+                }
               }
               saveState();
               const fb = window.UniNestFirebase;
               if (fb && latestCloudSnap?.user?.isAdmin && typeof fb.confirmHelperUnlock === 'function') {
-                await fb.confirmHelperUnlock(p, nextSt);
+                await fb.confirmHelperUnlock(p, nextSt, helperAcc);
                 if (nextSt === 'confirmed' && p.helperId) void fb.fetchPrivateContact('helper', p.helperId);
               }
               renderDashboardByRole(user);
-              showToast(nextSt === 'confirmed' ? 'Helper Contact Unlocked!' : 'Unlock Rejected', `${p.studentName} unlock request updated.`);
+              showToast(
+                nextSt === 'confirmed' ? 'Helper Contact Unlocked & Split Released!' : 'Unlock Rejected',
+                nextSt === 'confirmed'
+                  ? `₦${payout.toLocaleString()} credited to ${helperAcc ? helperAcc.name : p.helperName} & ₦${adminFee.toLocaleString()} (10%) to Admin.`
+                  : `${p.studentName} unlock request updated.`
+              );
             });
           });
 
@@ -6749,6 +7368,17 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
               showToast('Submission Updated', `Marked as ${st}.`);
             });
           });
+
+          const phaFeeInput = document.getElementById('pha-fee');
+          const phaFeePreview = document.getElementById('pha-fee-preview');
+          if (phaFeeInput && phaFeePreview) {
+            phaFeeInput.addEventListener('input', () => {
+              const b = Math.max(0, Number(phaFeeInput.value || 0));
+              const pub = Math.round(b * 1.10);
+              const adm = Math.max(0, pub - b);
+              phaFeePreview.innerHTML = `Published Student Fee (+10%): <strong class="font-mono">₦${pub.toLocaleString()}</strong> · Helper Gets: <strong class="font-mono">₦${b.toLocaleString()}</strong> · Admin 10%: <strong class="font-mono">₦${adm.toLocaleString()}</strong>`;
+            });
+          }
 
           let phaUploadedPhoto = '';
           const phaPhotoFile = document.getElementById('pha-photo-file');
@@ -6771,10 +7401,11 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
             e.preventDefault();
             const name = document.getElementById('pha-name').value.trim();
             const campus = document.getElementById('pha-campus').value.trim();
-            const unlockFee = Number(document.getElementById('pha-fee').value || 5000);
+            const baseFee = Math.max(500, Number(document.getElementById('pha-fee').value || 5000));
+            const unlockFee = Math.round(baseFee * 1.10);
             const phone = document.getElementById('pha-phone').value.trim();
             const email = document.getElementById('pha-email').value.trim();
-            const photo = phaUploadedPhoto || document.getElementById('pha-photo').value;
+            const photo = phaUploadedPhoto || '';
             const specialty = document.getElementById('pha-spec').value.trim();
             const bio = document.getElementById('pha-bio').value.trim();
             const loginName = document.getElementById('pha-login').value.trim().toLowerCase();
@@ -6782,8 +7413,8 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
             if (!name || !campus || !loginName || !code) return;
             const helperId = `helper-${Date.now()}`;
             const waDigits = phone.replace(/\D/g, '') || '2349039847154';
-            const newHelper = { id: helperId, name, campus, photo, specialty, bio, phone, whatsapp: waDigits, email, unlockFee, active: true, reviews: [] };
-            const newAcc = { id: `ph-${Date.now()}`, role: 'project_helper', helperId, name, location: campus, loginName, code, avatar: photo };
+            const newHelper = { id: helperId, name, campus, photo, specialty, bio, phone, whatsapp: waDigits, email, baseFee, unlockFee, active: true, reviews: [] };
+            const newAcc = { id: `ph-${Date.now()}`, role: 'project_helper', helperId, name, location: campus, loginName, code, balance: 0, avatar: photo };
             state.projectHelpers.unshift(newHelper);
             state.accounts.push(newAcc);
             saveState();
@@ -6792,7 +7423,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
               await fb.addProjectHelper(newHelper, newAcc);
             }
             renderDashboardByRole(user);
-            showToast('Project Helper Posted', `${name} is now live on the Projects tab.`);
+            showToast('Project Helper Posted', `${name} published at ₦${unlockFee.toLocaleString()} (Base ₦${baseFee.toLocaleString()} + 10% Admin).`);
           });
           dashContent.querySelectorAll('[data-pha-toggle]').forEach(btn => {
             btn.addEventListener('click', async () => {
@@ -6815,17 +7446,44 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
         if (user.role === 'project_helper') {
           const helper = state.projectHelpers.find(h => h.id === user.helperId) || state.projectHelpers[0];
           const reviews = helper && Array.isArray(helper.reviews) ? helper.reviews : [];
+          const bal = Number(user.balance || 0);
+          const hBase = Number((helper && helper.baseFee) || (helper && helper.unlockFee ? Math.round(Number(helper.unlockFee) / 1.10) : 5000));
+          const hPub = Number((helper && helper.unlockFee) || Math.round(hBase * 1.10));
+
           dashContent.innerHTML = `
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                <span class="text-xs text-slate-500 dark:text-slate-400">Available Earnings Balance</span>
+                <p class="font-mono tabular-nums text-3xl font-black text-emerald-600 dark:text-emerald-400 mt-1">₦${bal.toLocaleString()}</p>
+              </div>
+              <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                <span class="text-xs text-slate-500 dark:text-slate-400">My Base → Published Fee (+10%)</span>
+                <p class="font-mono tabular-nums text-lg font-black text-emerald-600 dark:text-emerald-400 mt-1">₦${hBase.toLocaleString()} → ₦${hPub.toLocaleString()}</p>
+                <span class="block text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">You get ₦${hBase.toLocaleString()} · Admin 10%: ₦${(hPub - hBase).toLocaleString()}</span>
+              </div>
+              <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                <span class="text-xs text-slate-500 dark:text-slate-400">Student Reviews</span>
+                <p class="font-mono tabular-nums text-2xl font-black text-slate-950 dark:text-white mt-1">${reviews.length}</p>
+              </div>
+            </div>
+
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
               <div class="lg:col-span-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 space-y-4">
                 <div class="flex items-center gap-4">
-                  <img src="${escapeHtml(helper ? helper.photo : '/images/uninest_brand_rep_1789411622796.jpg')}" alt="${escapeHtml(user.name)}" class="w-16 h-16 rounded-2xl object-cover object-top">
+                  ${renderAvatarBoxHtml(helper ? helper.photo : user.avatar, user.name, 'w-16 h-16 rounded-2xl shrink-0', 'text-lg bg-emerald-600')}
                   <div>
                     <h2 class="text-base font-black text-slate-950 dark:text-white">${escapeHtml(helper ? helper.name : user.name)}</h2>
                     <p class="text-xs text-emerald-600 dark:text-emerald-400 font-bold">${escapeHtml(helper ? helper.campus : user.location)}</p>
                   </div>
                 </div>
                 <form id="ph-profile-form" class="space-y-3">
+                  <div>
+                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">My Base Unlock Fee (₦) *</label>
+                    <input type="number" id="ph-fee" required min="500" value="${hBase}" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono font-bold text-slate-900 dark:text-white">
+                  </div>
+                  <div id="ph-fee-preview" class="p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/25 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                    Published Fee (+10%): <strong class="font-mono">₦${hPub.toLocaleString()}</strong> · You Get: <strong class="font-mono">₦${hBase.toLocaleString()}</strong> · Admin 10%: <strong class="font-mono">₦${(hPub - hBase).toLocaleString()}</strong>
+                  </div>
                   <div>
                     <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">My Specialty</label>
                     <input type="text" id="ph-spec" value="${escapeHtml(helper ? helper.specialty : '')}" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
@@ -6835,7 +7493,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
                     <textarea id="ph-bio" rows="3" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">${escapeHtml(helper ? helper.bio : '')}</textarea>
                   </div>
                   <button type="submit" class="w-full py-2.5 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs uppercase cursor-pointer">
-                    Update My Public Profile
+                    Update My Public Profile &amp; Fee
                   </button>
                 </form>
               </div>
@@ -6857,18 +7515,33 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
             </div>
           `;
 
+          const phFeeInput = document.getElementById('ph-fee');
+          const phFeePreview = document.getElementById('ph-fee-preview');
+          if (phFeeInput && phFeePreview) {
+            phFeeInput.addEventListener('input', () => {
+              const b = Math.max(0, Number(phFeeInput.value || 0));
+              const pub = Math.round(b * 1.10);
+              const adm = Math.max(0, pub - b);
+              phFeePreview.innerHTML = `Published Fee (+10%): <strong class="font-mono">₦${pub.toLocaleString()}</strong> · You Get: <strong class="font-mono">₦${b.toLocaleString()}</strong> · Admin 10%: <strong class="font-mono">₦${adm.toLocaleString()}</strong>`;
+            });
+          }
+
           document.getElementById('ph-profile-form')?.addEventListener('submit', async (e) => {
             e.preventDefault();
             if (!helper) return;
+            const newBase = Math.max(500, Number(document.getElementById('ph-fee').value || 5000));
+            const newPub = Math.round(newBase * 1.10);
+            helper.baseFee = newBase;
+            helper.unlockFee = newPub;
             helper.specialty = document.getElementById('ph-spec').value.trim();
             helper.bio = document.getElementById('ph-bio').value.trim();
             saveState();
             const fb = window.UniNestFirebase;
             if (fb && latestCloudSnap?.user && typeof fb.updateHelperProfile === 'function') {
-              await fb.updateHelperProfile(helper.id, helper.specialty, helper.bio);
+              await fb.updateHelperProfile(helper.id, helper.specialty, helper.bio, newBase, newPub);
             }
             renderDashboardByRole(user);
-            showToast('Profile Updated', 'Your changes are now live on the Projects tab.');
+            showToast('Profile Updated', `Published unlock fee is now ₦${newPub.toLocaleString()} (Base ₦${newBase.toLocaleString()} + 10% Admin).`);
           });
         }
       }
@@ -6906,6 +7579,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
   s1.src='https://embed.tawk.to/6ad12d234da19234c59fae68/1k50hgl4d';
   s1.charset='UTF-8';
   s1.setAttribute('crossorigin','*');
+  s1.onerror=function(){};
   s0.parentNode.insertBefore(s1,s0);
   })();
   </script>

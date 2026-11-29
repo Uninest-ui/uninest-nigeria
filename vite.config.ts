@@ -25,6 +25,7 @@ export default defineConfig(() => {
       strictPort: true,
       allowedHosts: true as const,
       hmr: false,
+      ws: false as const,
     },
   };
 });
