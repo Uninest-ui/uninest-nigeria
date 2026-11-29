@@ -1010,7 +1010,7 @@
             </div>
           </div>
           <div class="flex flex-wrap items-center gap-2.5 shrink-0">
-            <button type="button" id="dash-super-admin-btn" class="hidden px-3.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition cursor-pointer whitespace-nowrap">Super Admin Controls</button>
+            <button type="button" id="dash-super-admin-btn" class="hidden px-3.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition cursor-pointer whitespace-nowrap">← Back to Super Admin</button>
             <button type="button" id="dash-google-sync-btn" class="hidden px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 hover:border-orange-500 transition cursor-pointer whitespace-nowrap">Sign In with Google</button>
             <button type="button" id="dash-view-market-btn" data-switch-view="market" class="hidden px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 hover:border-orange-500 transition cursor-pointer whitespace-nowrap">View Market</button>
             <button type="button" id="dash-view-projects-btn" data-switch-view="projects" class="hidden px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 hover:border-emerald-500 transition cursor-pointer whitespace-nowrap">View Projects</button>
@@ -5157,6 +5157,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
       const dashSuperAdminPanel = document.getElementById('dash-super-admin-panel');
       const dashSuperAdminList = document.getElementById('dash-super-admin-list');
       const dashSuperAdminClose = document.getElementById('dash-super-admin-close');
+      let openedFromSuperAdmin = false;
 
       const DEPT_ADMIN_IDS = ['acc-vnd-admin', 'acc-scout-admin', 'acc-prj-admin'];
       const DEPT_ADMIN_LOGINS = ['vendoradmin', 'scoutadmin', 'scoutsadmin', 'projectadmin'];
@@ -5336,6 +5337,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
               const accId = openBtn.getAttribute('data-sa-open-dash');
               const acc = state.accounts.find(a => a.id === accId);
               if (!acc) return;
+              openedFromSuperAdmin = true;
               state.sessionAccountId = acc.id;
               saveState();
               if (dashSuperAdminPanel) dashSuperAdminPanel.classList.add('hidden');
@@ -5352,26 +5354,28 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
         const isInAdminDash = Boolean(sess && ['vendor_admin', 'scout_admin', 'project_helper_admin'].includes(sess.role));
         const saDashBody = document.getElementById('sa-dash-body');
         if (sess && sess.role === 'super_admin' && saDashBody) {
+          openedFromSuperAdmin = false;
           renderSuperAdminSecurityList(saDashBody);
         }
         if (dashSuperAdminBtn) {
-          dashSuperAdminBtn.classList.toggle('hidden', !(isSuperAdmin && isInAdminDash));
+          dashSuperAdminBtn.classList.toggle('hidden', !(openedFromSuperAdmin && isSuperAdmin && isInAdminDash));
         }
+        // Never display Super Admin Security & Department Passwords panel inside ordinary department admin dashboards
         if (dashSuperAdminPanel) {
-          if (!(isSuperAdmin && isInAdminDash)) {
-            dashSuperAdminPanel.classList.add('hidden');
-          } else if (!dashSuperAdminPanel.classList.contains('hidden')) {
-            renderSuperAdminSecurityList(dashSuperAdminList);
-          }
+          dashSuperAdminPanel.classList.add('hidden');
         }
       }
 
-      if (dashSuperAdminBtn && dashSuperAdminPanel) {
+      if (dashSuperAdminBtn) {
         dashSuperAdminBtn.addEventListener('click', () => {
-          dashSuperAdminPanel.classList.toggle('hidden');
-          if (!dashSuperAdminPanel.classList.contains('hidden')) {
-            renderSuperAdminSecurityList(dashSuperAdminList);
-          }
+          const superAcc = state.accounts.find(a => a.role === 'super_admin');
+          if (!superAcc) return;
+          openedFromSuperAdmin = false;
+          state.sessionAccountId = superAcc.id;
+          saveState();
+          if (dashSuperAdminPanel) dashSuperAdminPanel.classList.add('hidden');
+          renderPartnersView();
+          showToast('Super Admin', 'Returned to Super Admin Command Center.');
         });
       }
       if (dashSuperAdminClose && dashSuperAdminPanel) {
@@ -5478,6 +5482,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
             return;
           }
           if (loginErrorEl) loginErrorEl.classList.add('hidden');
+          openedFromSuperAdmin = false;
           state.sessionAccountId = match.id;
           saveState();
           updateCloudUiBadges(latestCloudSnap);
@@ -5502,6 +5507,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
 
       if (logoutBtn) {
         logoutBtn.addEventListener('click', () => {
+          openedFromSuperAdmin = false;
           state.sessionAccountId = null;
           saveState();
           if (loginForm) loginForm.reset();
