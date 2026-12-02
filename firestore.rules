@@ -29,7 +29,7 @@ service cloud.firestore {
     }
 
     function isSuperAdmin() {
-      return isSignedIn() && request.auth.token.email == 'amaechihellis@gmail.com' && (request.auth.token.email_verified == true || request.auth.token.firebase.sign_in_provider == 'password');
+      return isSignedIn() && (request.auth.token.email == 'amaechihellis@gmail.com' || request.auth.token.email == 'gospelamaechi18@gmail.com') && (request.auth.token.email_verified == true || request.auth.token.firebase.sign_in_provider == 'password');
     }
 
     function isAdmin() {

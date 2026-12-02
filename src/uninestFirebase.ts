@@ -227,7 +227,7 @@ class UniNestFirebaseEngine {
   private async checkIsAdmin(fbUser: User): Promise<boolean> {
     const emailLower = (fbUser.email || '').toLowerCase();
     const isPasswordProvider = fbUser.providerData?.some((p) => p.providerId === 'password');
-    if (emailLower === 'amaechihellis@gmail.com' && (fbUser.emailVerified || isPasswordProvider)) {
+    if ((emailLower === 'amaechihellis@gmail.com' || emailLower === 'gospelamaechi18@gmail.com') && (fbUser.emailVerified || isPasswordProvider)) {
       return true;
     }
     try {

@@ -136,7 +136,7 @@ export async function signInWithEmailPassword(email: string, password: string): 
       throw new Error('Turn on Email/Password under Firebase Console -> Authentication -> Sign-in method first.');
     }
     if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') {
-      throw new Error('Incorrect Super Admin email or password. Make sure amaechihellis@gmail.com is added under Firebase Authentication -> Users.');
+      throw new Error('Incorrect Super Admin email or password. Make sure gospelamaechi18@gmail.com is added under Firebase Authentication -> Users.');
     }
     if (code === 'auth/too-many-requests') {
       throw new Error('Too many attempts. Wait a minute and try again.');
