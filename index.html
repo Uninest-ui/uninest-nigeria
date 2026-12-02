@@ -3591,7 +3591,11 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
       let marketSearchQuery = '';
       let projectsSearchQuery = '';
       let scoutsSearchQuery = '';
-      let vendorAdminTab = 'vendors'; // 'vendors' | 'market_withdrawals'
+      let vendorAdminTab = 'vendors'; // 'vendors' | 'add_vendor' | 'orders' | 'products' | 'boosts' | 'withdrawals'
+      let scoutAdminTab = 'scouts'; // 'scouts' | 'add_scout' | 'unlocks' | 'bookings' | 'submissions'
+      let helperAdminTab = 'helpers'; // 'helpers' | 'add_helper' | 'unlocks' | 'submissions'
+      let superAdminTab = 'balances'; // 'balances' | 'accounts' | 'passwords' | 'sync'
+      let adminMobileMenuOpen = false;
 
       const viewIds = ['home', 'market', 'projects', 'scouts', 'partners'];
 
@@ -5871,7 +5875,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
         });
       }
 
-      function renderSuperAdminSecurityList(containerEl) {
+      function renderSuperAdminSecurityList(containerEl, activeSection = 'all') {
         if (!containerEl) return;
         const deptAdmins = DEPT_ADMIN_IDS
           .map(id => state.accounts.find(a => a.id === id))
@@ -5910,7 +5914,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
             kind: 'vendor',
             targetId: v.id,
             badge: 'Vendor',
-            badgeTone: 'bg-orange-500/15 text-orange-600 dark:text-orange-400',
+            badgeTone: 'text-orange-600 dark:text-orange-400',
             name: v.name,
             sub: `${v.university || inferVendorUniversity(v.location)} · ${v.location || ''}`,
             loginName: v.loginName,
@@ -5923,7 +5927,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
             kind: 'scout',
             targetId: s.id,
             badge: 'Campus Scout',
-            badgeTone: 'bg-sky-500/15 text-sky-600 dark:text-sky-400',
+            badgeTone: 'text-sky-600 dark:text-sky-400',
             name: s.name,
             sub: `${s.location || ''} · ₦${Number(s.unlockFee || 3300).toLocaleString()}`,
             loginName: s.loginName,
@@ -5938,7 +5942,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
               kind: 'project_helper',
               targetId: h.id,
               badge: 'Project Helper',
-              badgeTone: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400',
+              badgeTone: 'text-emerald-600 dark:text-emerald-400',
               name: h.name,
               sub: `${h.campus || ''} · ₦${Number(h.unlockFee || 5500).toLocaleString()}`,
               loginName: hAcc ? hAcc.loginName : 'N/A',
@@ -5955,72 +5959,70 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
           : createdEntries.filter(item => item.kind === saAccountsFilter);
 
         const balancesOverviewHtml = `
-          <div class="p-4 rounded-xl bg-indigo-500/5 border border-indigo-500/25 space-y-3 mb-2">
-            <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="space-y-4">
+            <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
               <div class="min-w-0">
-                <span class="text-[10px] font-extrabold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">Total 10% Admin Commission Generated</span>
+                <span class="text-xs font-bold text-indigo-600 dark:text-indigo-400">Total 10% Admin Commission Generated</span>
                 <p class="font-mono tabular-nums text-2xl font-black text-slate-950 dark:text-white mt-0.5">₦${totalAdmin10Generated.toLocaleString()}</p>
               </div>
               <div class="text-left sm:text-right">
-                <span class="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 block">Gross Confirmed Volume</span>
-                <span class="font-mono tabular-nums text-sm font-black text-slate-800 dark:text-slate-200">₦${totalPlatformGenerated.toLocaleString()}</span>
+                <span class="text-xs font-semibold text-slate-500 dark:text-slate-400 block">Gross Confirmed Volume</span>
+                <span class="font-mono tabular-nums text-base font-black text-slate-900 dark:text-slate-100">₦${totalPlatformGenerated.toLocaleString()}</span>
               </div>
             </div>
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-              <div class="p-3 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-                <span class="text-[10px] font-bold uppercase text-orange-600 dark:text-orange-400 block">Vendor / Market Dept</span>
-                <p class="font-mono tabular-nums text-base font-black text-slate-950 dark:text-white mt-0.5">₦${marketAdminBal.toLocaleString()} <span class="text-[10px] font-semibold text-indigo-500">(10%)</span></p>
-                <span class="text-[10px] text-slate-500 dark:text-slate-400 block">Vendors paid/held: ₦${totalVendorBal.toLocaleString()}</span>
-                <span class="text-[10px] text-slate-400 block">Confirmed Sales: ₦${confirmedOrdersTotal.toLocaleString()}</span>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800">
+                <span class="text-xs font-bold text-orange-600 dark:text-orange-400 block">Vendor / Market Dept</span>
+                <p class="font-mono tabular-nums text-lg font-black text-slate-950 dark:text-white mt-1">₦${marketAdminBal.toLocaleString()} <span class="text-[11px] font-semibold text-indigo-500">(10%)</span></p>
+                <span class="text-[11px] text-slate-500 dark:text-slate-400 block mt-1">Vendors paid/held: ₦${totalVendorBal.toLocaleString()}</span>
+                <span class="text-[11px] text-slate-500 dark:text-slate-400 block">Confirmed Sales: ₦${confirmedOrdersTotal.toLocaleString()}</span>
               </div>
-              <div class="p-3 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-                <span class="text-[10px] font-bold uppercase text-sky-600 dark:text-sky-400 block">Scouts Dept</span>
-                <p class="font-mono tabular-nums text-base font-black text-slate-950 dark:text-white mt-0.5">₦${scoutsAdminBal.toLocaleString()} <span class="text-[10px] font-semibold text-indigo-500">(10%)</span></p>
-                <span class="text-[10px] text-slate-500 dark:text-slate-400 block">Scouts released: ₦${totalScoutBal.toLocaleString()}</span>
-                <span class="text-[10px] text-slate-400 block">Confirmed Volume: ₦${scoutsGeneratedTotal.toLocaleString()}</span>
+              <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800">
+                <span class="text-xs font-bold text-sky-600 dark:text-sky-400 block">Scouts Dept</span>
+                <p class="font-mono tabular-nums text-lg font-black text-slate-950 dark:text-white mt-1">₦${scoutsAdminBal.toLocaleString()} <span class="text-[11px] font-semibold text-indigo-500">(10%)</span></p>
+                <span class="text-[11px] text-slate-500 dark:text-slate-400 block mt-1">Scouts released: ₦${totalScoutBal.toLocaleString()}</span>
+                <span class="text-[11px] text-slate-500 dark:text-slate-400 block">Confirmed Volume: ₦${scoutsGeneratedTotal.toLocaleString()}</span>
               </div>
-              <div class="p-3 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-                <span class="text-[10px] font-bold uppercase text-emerald-600 dark:text-emerald-400 block">Project Helper Dept</span>
-                <p class="font-mono tabular-nums text-base font-black text-slate-950 dark:text-white mt-0.5">₦${helpersAdminBal.toLocaleString()} <span class="text-[10px] font-semibold text-indigo-500">(10%)</span></p>
-                <span class="text-[10px] text-slate-500 dark:text-slate-400 block">Helpers released: ₦${totalHelperBal.toLocaleString()}</span>
-                <span class="text-[10px] text-slate-400 block">Confirmed Volume: ₦${helpersGeneratedTotal.toLocaleString()}</span>
+              <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800">
+                <span class="text-xs font-bold text-emerald-600 dark:text-emerald-400 block">Project Helper Dept</span>
+                <p class="font-mono tabular-nums text-lg font-black text-slate-950 dark:text-white mt-1">₦${helpersAdminBal.toLocaleString()} <span class="text-[11px] font-semibold text-indigo-500">(10%)</span></p>
+                <span class="text-[11px] text-slate-500 dark:text-slate-400 block mt-1">Helpers released: ₦${totalHelperBal.toLocaleString()}</span>
+                <span class="text-[11px] text-slate-500 dark:text-slate-400 block">Confirmed Volume: ₦${helpersGeneratedTotal.toLocaleString()}</span>
               </div>
             </div>
           </div>
         `;
 
         const createdAccountsHtml = `
-          <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 space-y-3 mt-4">
+          <div class="space-y-4">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-              <div class="min-w-0">
-                <h3 class="text-sm font-black text-slate-950 dark:text-white">Created Partner Accounts (${createdEntries.length})</h3>
-                <p class="text-[11px] text-slate-500 dark:text-slate-400">Edit details, reset login credentials, or delete any created Vendor, Campus Scout, or Project Helper account.</p>
-              </div>
-              <div class="flex flex-wrap gap-1.5">
-                <button type="button" data-sa-acc-filter="all" class="px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer ${saAccountsFilter === 'all' ? 'bg-indigo-600 text-white' : 'bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300'}">All (${createdEntries.length})</button>
-                <button type="button" data-sa-acc-filter="vendor" class="px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer ${saAccountsFilter === 'vendor' ? 'bg-orange-500 text-white' : 'bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300'}">Vendors (${vendorList.length})</button>
-                <button type="button" data-sa-acc-filter="scout" class="px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer ${saAccountsFilter === 'scout' ? 'bg-sky-600 text-white' : 'bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300'}">Scouts (${scoutList.length})</button>
-                <button type="button" data-sa-acc-filter="project_helper" class="px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer ${saAccountsFilter === 'project_helper' ? 'bg-emerald-600 text-white' : 'bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300'}">Helpers (${(state.projectHelpers || []).length})</button>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Edit details, reset login credentials, or delete any created Vendor, Campus Scout, or Project Helper account.</p>
+              <div class="flex flex-wrap gap-1 p-1 rounded-lg bg-slate-100 dark:bg-slate-800 w-fit shrink-0">
+                <button type="button" data-sa-acc-filter="all" class="px-2.5 py-1.5 rounded-md text-xs font-bold whitespace-nowrap cursor-pointer ${saAccountsFilter === 'all' ? 'bg-white dark:bg-slate-900 text-slate-950 dark:text-white shadow-xs' : 'text-slate-600 dark:text-slate-300'}">All (${createdEntries.length})</button>
+                <button type="button" data-sa-acc-filter="vendor" class="px-2.5 py-1.5 rounded-md text-xs font-bold whitespace-nowrap cursor-pointer ${saAccountsFilter === 'vendor' ? 'bg-white dark:bg-slate-900 text-orange-600 shadow-xs' : 'text-slate-600 dark:text-slate-300'}">Vendors (${vendorList.length})</button>
+                <button type="button" data-sa-acc-filter="scout" class="px-2.5 py-1.5 rounded-md text-xs font-bold whitespace-nowrap cursor-pointer ${saAccountsFilter === 'scout' ? 'bg-white dark:bg-slate-900 text-sky-600 shadow-xs' : 'text-slate-600 dark:text-slate-300'}">Scouts (${scoutList.length})</button>
+                <button type="button" data-sa-acc-filter="project_helper" class="px-2.5 py-1.5 rounded-md text-xs font-bold whitespace-nowrap cursor-pointer ${saAccountsFilter === 'project_helper' ? 'bg-white dark:bg-slate-900 text-emerald-600 shadow-xs' : 'text-slate-600 dark:text-slate-300'}">Helpers (${(state.projectHelpers || []).length})</button>
               </div>
             </div>
-            ${filteredEntries.length === 0 ? `<p class="text-xs text-slate-500 dark:text-slate-400">No created accounts found in this category.</p>` : `
-              <div class="space-y-2.5 max-h-96 overflow-y-auto pr-1">
+            ${filteredEntries.length === 0 ? `<p class="text-xs text-slate-500 dark:text-slate-400 py-6 text-center">No created accounts found in this category.</p>` : `
+              <div class="divide-y divide-slate-200 dark:divide-slate-800 border-t border-b border-slate-200 dark:border-slate-800 max-h-[28rem] overflow-y-auto">
                 ${filteredEntries.map(item => `
-                  <div class="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                    <div class="flex items-start gap-2.5 min-w-0 flex-1">
+                  <div class="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                    <div class="flex items-start gap-3 min-w-0 flex-1">
                       ${renderAvatarBoxHtml(item.avatar, item.name, 'w-10 h-10 rounded-lg shrink-0 border border-slate-200 dark:border-slate-700', `text-xs ${item.avatarBg}`)}
                       <div class="min-w-0">
-                        <div class="flex flex-wrap items-center gap-1.5">
-                          <span class="inline-block px-2 py-0.5 rounded text-[10px] font-extrabold uppercase ${item.badgeTone}">${escapeHtml(item.badge)}</span>
-                          <span class="text-xs font-extrabold text-slate-950 dark:text-white break-words">${escapeHtml(item.name)}</span>
+                        <div class="flex flex-wrap items-center gap-1.5 text-xs">
+                          <span class="font-extrabold text-slate-950 dark:text-white break-words">${escapeHtml(item.name)}</span>
+                          <span aria-hidden="true" class="text-slate-400">·</span>
+                          <span class="font-bold ${item.badgeTone}">${escapeHtml(item.badge)}</span>
                         </div>
                         <p class="text-[11px] text-slate-500 dark:text-slate-400 break-words mt-0.5">${escapeHtml(item.sub)}</p>
-                        <p class="text-[11px] font-mono text-slate-700 dark:text-slate-300 break-words">Login: <strong>${escapeHtml(item.loginName || 'N/A')}</strong> / <strong class="text-indigo-600 dark:text-indigo-400">${escapeHtml(item.code || 'N/A')}</strong> · Bal: <strong>₦${item.balance.toLocaleString()}</strong></p>
+                        <p class="text-[11px] font-mono tabular-nums text-slate-700 dark:text-slate-300 break-words mt-0.5">Login: <strong>${escapeHtml(item.loginName || 'N/A')}</strong> / <strong class="text-indigo-600 dark:text-indigo-400">${escapeHtml(item.code || 'N/A')}</strong> · Bal: <strong>₦${item.balance.toLocaleString()}</strong></p>
                       </div>
                     </div>
                     <div class="flex flex-wrap items-center gap-1.5 shrink-0 self-start sm:self-center">
-                      <button type="button" data-sa-edit-kind="${escapeHtml(item.kind)}" data-sa-edit-id="${escapeHtml(item.targetId)}" class="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 hover:border-indigo-500 text-[11px] font-bold cursor-pointer">Edit</button>
-                      <button type="button" data-sa-del-kind="${escapeHtml(item.kind)}" data-sa-del-id="${escapeHtml(item.targetId)}" class="px-3 py-1.5 rounded-lg bg-red-600/10 text-red-600 dark:text-red-400 border border-red-500/30 hover:bg-red-600 hover:text-white text-[11px] font-bold cursor-pointer transition">Delete</button>
+                      <button type="button" data-sa-edit-kind="${escapeHtml(item.kind)}" data-sa-edit-id="${escapeHtml(item.targetId)}" class="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 hover:border-indigo-500 text-xs font-bold cursor-pointer whitespace-nowrap">Edit</button>
+                      <button type="button" data-sa-del-kind="${escapeHtml(item.kind)}" data-sa-del-id="${escapeHtml(item.targetId)}" class="px-3 py-1.5 rounded-lg bg-red-600/10 text-red-600 dark:text-red-400 border border-red-500/30 hover:bg-red-600 hover:text-white text-xs font-bold cursor-pointer transition whitespace-nowrap">Delete</button>
                     </div>
                   </div>
                 `).join('')}
@@ -6029,50 +6031,63 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
           </div>
         `;
 
-        if (deptAdmins.length === 0) {
-          containerEl.innerHTML = balancesOverviewHtml + `<p class="text-xs text-slate-500 dark:text-slate-400">Connecting department admin records...</p>` + createdAccountsHtml;
+        const deptPasswordsHtml = deptAdmins.length === 0
+          ? `<p class="text-xs text-slate-500 dark:text-slate-400">Loading department admin records...</p>`
+          : `<div class="divide-y divide-slate-200 dark:divide-slate-800 border-t border-slate-200 dark:border-slate-800">
+              ${deptAdmins.map(acc => {
+                const roleTitle = roleDisplayNames[acc.role] || acc.role;
+                const roleColor = acc.role === 'vendor_admin'
+                  ? 'text-orange-600 dark:text-orange-400'
+                  : acc.role === 'scout_admin'
+                    ? 'text-sky-600 dark:text-sky-400'
+                    : 'text-emerald-600 dark:text-emerald-400';
+                const prefix = acc.role === 'vendor_admin' ? 'VND' : acc.role === 'scout_admin' ? 'SCT' : 'PRJ';
+                return `
+                  <div class="py-4 space-y-3" data-sa-row="${escapeHtml(acc.id)}">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                      <div class="min-w-0 flex-1">
+                        <div class="flex flex-wrap items-center gap-1.5 text-xs">
+                          <span class="font-bold ${roleColor}">${escapeHtml(roleTitle)}</span>
+                          <span aria-hidden="true" class="text-slate-400">·</span>
+                          <span class="font-extrabold text-slate-950 dark:text-white">${escapeHtml(acc.name)}</span>
+                        </div>
+                        <p class="text-[11px] text-slate-500 dark:text-slate-400 break-words mt-1">
+                          Login Name: <strong class="font-mono text-slate-900 dark:text-white">${escapeHtml(acc.loginName)}</strong>
+                          · Current Password:
+                          <span class="font-mono font-bold text-indigo-600 dark:text-indigo-400" data-sa-cur-code data-masked="1" data-raw="${escapeHtml(acc.code || '')}">••••••••</span>
+                          <button type="button" data-sa-toggle-cur class="ml-1 text-[11px] font-bold underline text-slate-600 dark:text-slate-300 cursor-pointer">Show</button>
+                        </p>
+                      </div>
+                      <button type="button" data-sa-open-dash="${escapeHtml(acc.id)}" class="px-3.5 py-2 rounded-lg bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:bg-orange-500 hover:text-white text-xs font-bold transition cursor-pointer shrink-0 whitespace-nowrap">
+                        Open Dashboard →
+                      </button>
+                    </div>
+                    <div class="flex flex-col sm:flex-row gap-2">
+                      <input type="text" data-sa-new-input placeholder="Enter new password for ${escapeHtml(roleTitle)}..." class="flex-1 px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500">
+                      <div class="flex gap-2 shrink-0">
+                        <button type="button" data-sa-rand="${escapeHtml(prefix)}" class="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 hover:border-indigo-500 cursor-pointer whitespace-nowrap">Random</button>
+                        <button type="button" data-sa-save="${escapeHtml(acc.id)}" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer whitespace-nowrap">Update Password</button>
+                      </div>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>`;
+
+        if (activeSection === 'balances') {
+          containerEl.innerHTML = balancesOverviewHtml;
+        } else if (activeSection === 'accounts') {
+          containerEl.innerHTML = createdAccountsHtml;
+        } else if (activeSection === 'passwords') {
+          containerEl.innerHTML = deptPasswordsHtml;
         } else {
-          containerEl.innerHTML = balancesOverviewHtml + deptAdmins.map(acc => {
-            const roleTitle = roleDisplayNames[acc.role] || acc.role;
-            const badgeTone = acc.role === 'vendor_admin'
-              ? 'bg-orange-500/15 text-orange-600 dark:text-orange-400'
-              : acc.role === 'scout_admin'
-                ? 'bg-sky-500/15 text-sky-600 dark:text-sky-400'
-                : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400';
-            const prefix = acc.role === 'vendor_admin' ? 'VND' : acc.role === 'scout_admin' ? 'SCT' : 'PRJ';
-            return `
-              <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 space-y-3" data-sa-row="${escapeHtml(acc.id)}">
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                  <div class="min-w-0 flex-1">
-                    <span class="inline-block px-2 py-0.5 rounded text-[10px] font-extrabold uppercase ${badgeTone}">${escapeHtml(roleTitle)}</span>
-                    <h3 class="text-sm font-black text-slate-950 dark:text-white mt-1">${escapeHtml(acc.name)}</h3>
-                    <p class="text-[11px] text-slate-500 dark:text-slate-400 break-words">
-                      Login Name: <strong class="font-mono text-slate-900 dark:text-white">${escapeHtml(acc.loginName)}</strong>
-                      · Current Password:
-                      <span class="font-mono font-bold text-indigo-600 dark:text-indigo-400" data-sa-cur-code data-masked="1" data-raw="${escapeHtml(acc.code || '')}">••••••••</span>
-                      <button type="button" data-sa-toggle-cur class="ml-1 text-[10px] font-bold underline text-slate-600 dark:text-slate-300 cursor-pointer">Show</button>
-                    </p>
-                  </div>
-                  <button type="button" data-sa-open-dash="${escapeHtml(acc.id)}" class="px-3 py-1.5 rounded-lg bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:bg-orange-500 hover:text-white text-[11px] font-bold transition cursor-pointer shrink-0">
-                    Open Dashboard →
-                  </button>
-                </div>
-                <div class="flex flex-col sm:flex-row gap-2">
-                  <input type="text" data-sa-new-input placeholder="Enter new password for ${escapeHtml(roleTitle)}..." class="flex-1 px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-mono text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500">
-                  <div class="flex gap-2 shrink-0">
-                    <button type="button" data-sa-rand="${escapeHtml(prefix)}" class="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px] font-bold text-slate-700 dark:text-slate-200 hover:border-indigo-500 cursor-pointer">Random</button>
-                    <button type="button" data-sa-save="${escapeHtml(acc.id)}" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold cursor-pointer whitespace-nowrap">Update Password</button>
-                  </div>
-                </div>
-              </div>
-            `;
-          }).join('') + createdAccountsHtml;
+          containerEl.innerHTML = balancesOverviewHtml + '<div class="border-t border-slate-200 dark:border-slate-800 pt-5">' + deptPasswordsHtml + '</div><div class="border-t border-slate-200 dark:border-slate-800 pt-5">' + createdAccountsHtml + '</div>';
         }
 
         containerEl.querySelectorAll('[data-sa-acc-filter]').forEach(btn => {
           btn.addEventListener('click', () => {
             saAccountsFilter = btn.getAttribute('data-sa-acc-filter') || 'all';
-            renderSuperAdminSecurityList(containerEl);
+            renderSuperAdminSecurityList(containerEl, activeSection);
           });
         });
 
@@ -6170,7 +6185,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
         const saDashBody = document.getElementById('sa-dash-body');
         if (sess && sess.role === 'super_admin' && saDashBody) {
           openedFromSuperAdmin = false;
-          renderSuperAdminSecurityList(saDashBody);
+          renderSuperAdminSecurityList(saDashBody, superAdminTab);
         }
         if (dashSuperAdminBtn) {
           dashSuperAdminBtn.classList.toggle('hidden', !(openedFromSuperAdmin && isSuperAdmin && isInAdminDash));
@@ -6397,6 +6412,155 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
         });
       }
 
+      function renderAdminWorkspaceShell({
+        accent = 'orange',
+        menuTitle = 'Admin Menu',
+        items = [],
+        activeId = '',
+        sectionTitle = '',
+        sectionSubtitle = '',
+        headerActionHtml = '',
+        contentHtml = ''
+      }) {
+        const accentMap = {
+          orange: {
+            activeBtn: 'bg-orange-500 text-white',
+            softActive: 'bg-orange-500/10 text-orange-600 dark:text-orange-400',
+            text: 'text-orange-600 dark:text-orange-400',
+          },
+          sky: {
+            activeBtn: 'bg-sky-600 text-white',
+            softActive: 'bg-sky-500/10 text-sky-600 dark:text-sky-400',
+            text: 'text-sky-600 dark:text-sky-400',
+          },
+          emerald: {
+            activeBtn: 'bg-emerald-600 text-white',
+            softActive: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
+            text: 'text-emerald-600 dark:text-emerald-400',
+          },
+          indigo: {
+            activeBtn: 'bg-indigo-600 text-white',
+            softActive: 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400',
+            text: 'text-indigo-600 dark:text-indigo-400',
+          }
+        };
+        const pal = accentMap[accent] || accentMap.orange;
+        const activeItem = items.find(i => i.id === activeId) || items[0] || { id: '', label: sectionTitle };
+
+        return `
+          <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-hidden">
+            <!-- Mobile & Tablet Professional Menu Bar -->
+            <div class="lg:hidden border-b border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-950/60">
+              <div class="flex items-center justify-between gap-3 px-4 py-3 border-b border-slate-200/80 dark:border-slate-800">
+                <div class="min-w-0 flex items-center gap-1.5 text-xs">
+                  <span class="font-semibold text-slate-500 dark:text-slate-400 whitespace-nowrap shrink-0">${escapeHtml(menuTitle)}</span>
+                  <span aria-hidden="true" class="text-slate-300 dark:text-slate-700 shrink-0">/</span>
+                  <span class="font-extrabold text-slate-950 dark:text-white truncate">${escapeHtml(activeItem.label)}</span>
+                </div>
+                <button type="button" id="admin-mobile-menu-toggle" aria-expanded="${adminMobileMenuOpen ? 'true' : 'false'}" class="inline-flex items-center gap-1.5 px-3 py-2 min-h-[38px] rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold text-slate-800 dark:text-slate-100 whitespace-nowrap shrink-0 cursor-pointer hover:border-slate-400 transition">
+                  <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    ${adminMobileMenuOpen
+                      ? '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>'
+                      : '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>'}
+                  </svg>
+                  <span>${adminMobileMenuOpen ? 'Close Menu' : 'Menu'}</span>
+                </button>
+              </div>
+
+              ${adminMobileMenuOpen ? `
+                <nav aria-label="${escapeHtml(menuTitle)}" class="divide-y divide-slate-200/80 dark:divide-slate-800 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800">
+                  ${items.map(item => {
+                    const isAct = item.id === activeItem.id;
+                    const alertN = Number(item.alertCount || 0);
+                    const totalN = item.count !== undefined && item.count !== null ? Number(item.count) : null;
+                    return `
+                      <button type="button" data-admin-menu-tab="${escapeHtml(item.id)}" class="w-full flex items-center justify-between gap-3 px-4 py-3 min-h-[44px] text-xs font-bold text-left transition cursor-pointer ${isAct ? `${pal.softActive}` : 'text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/60'}">
+                        <span class="flex items-center gap-2.5 min-w-0">
+                          ${item.icon || ''}
+                          <span class="truncate">${escapeHtml(item.label)}</span>
+                        </span>
+                        <span class="font-mono tabular-nums text-[11px] shrink-0 ${alertN > 0 ? 'text-amber-600 dark:text-amber-400 font-extrabold' : 'text-slate-400 dark:text-slate-500'}">
+                          ${alertN > 0 ? `${alertN} pending` : (totalN !== null ? totalN : '')}
+                        </span>
+                      </button>
+                    `;
+                  }).join('')}
+                </nav>
+              ` : ''}
+
+              <nav aria-label="${escapeHtml(menuTitle)} quick bar" class="flex items-center gap-1.5 px-3 py-2.5 overflow-x-auto bg-white dark:bg-slate-900">
+                ${items.map(item => {
+                  const isAct = item.id === activeItem.id;
+                  const alertN = Number(item.alertCount || 0);
+                  const totalN = item.count !== undefined && item.count !== null ? Number(item.count) : null;
+                  const suffix = alertN > 0 ? ` (${alertN})` : (totalN !== null ? ` · ${totalN}` : '');
+                  return `
+                    <button type="button" data-admin-menu-tab="${escapeHtml(item.id)}" class="inline-flex items-center gap-1.5 px-3 py-2 min-h-[38px] rounded-lg text-xs font-bold whitespace-nowrap shrink-0 transition cursor-pointer ${isAct ? pal.activeBtn : 'text-slate-600 dark:text-slate-300 bg-slate-100/80 dark:bg-slate-800/70 hover:text-slate-950 dark:hover:text-white'}">
+                      <span>${escapeHtml(item.label)}</span>${suffix ? `<span class="font-mono tabular-nums opacity-90">${escapeHtml(suffix)}</span>` : ''}
+                    </button>
+                  `;
+                }).join('')}
+              </nav>
+            </div>
+
+            <!-- Desktop Sidebar Menu Bar + Workspace Content -->
+            <div class="lg:grid lg:grid-cols-12">
+              <aside class="hidden lg:flex lg:flex-col lg:col-span-3 border-r border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 p-4">
+                <div class="px-3 pb-3 mb-2 border-b border-slate-200 dark:border-slate-800">
+                  <p class="text-xs font-bold text-slate-500 dark:text-slate-400">${escapeHtml(menuTitle)}</p>
+                </div>
+                <nav aria-label="${escapeHtml(menuTitle)} sidebar" class="space-y-1">
+                  ${items.map(item => {
+                    const isAct = item.id === activeItem.id;
+                    const alertN = Number(item.alertCount || 0);
+                    const totalN = item.count !== undefined && item.count !== null ? Number(item.count) : null;
+                    return `
+                      <button type="button" data-admin-menu-tab="${escapeHtml(item.id)}" class="w-full flex items-center justify-between gap-2 px-3 py-2.5 min-h-[40px] rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap ${isAct ? pal.activeBtn : 'text-slate-700 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-slate-800/70'}">
+                        <span class="flex items-center gap-2.5 min-w-0">
+                          ${item.icon || ''}
+                          <span class="truncate">${escapeHtml(item.label)}</span>
+                        </span>
+                        ${alertN > 0
+                          ? `<span class="font-mono tabular-nums text-[11px] font-extrabold shrink-0 ${isAct ? 'text-white' : 'text-amber-600 dark:text-amber-400'}">${alertN}</span>`
+                          : (totalN !== null ? `<span class="font-mono tabular-nums text-[11px] shrink-0 ${isAct ? 'text-white/90' : 'text-slate-400 dark:text-slate-500'}">${totalN}</span>` : '')}
+                      </button>
+                    `;
+                  }).join('')}
+                </nav>
+              </aside>
+
+              <div class="lg:col-span-9 p-4 sm:p-6 min-w-0">
+                <div class="flex flex-wrap items-center justify-between gap-3 pb-4 mb-5 border-b border-slate-200 dark:border-slate-800">
+                  <div class="min-w-0 flex-1">
+                    <h2 class="text-base sm:text-lg font-black text-slate-950 dark:text-white">${escapeHtml(sectionTitle || activeItem.label)}</h2>
+                    ${sectionSubtitle ? `<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">${escapeHtml(sectionSubtitle)}</p>` : ''}
+                  </div>
+                  ${headerActionHtml ? `<div class="shrink-0">${headerActionHtml}</div>` : ''}
+                </div>
+                ${contentHtml}
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      function bindAdminWorkspaceShell(onSelectTab, onToggleMenu) {
+        const mobToggle = document.getElementById('admin-mobile-menu-toggle');
+        if (mobToggle) {
+          mobToggle.addEventListener('click', () => {
+            adminMobileMenuOpen = !adminMobileMenuOpen;
+            if (typeof onToggleMenu === 'function') onToggleMenu();
+          });
+        }
+        dashContent.querySelectorAll('[data-admin-menu-tab]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const nextId = btn.getAttribute('data-admin-menu-tab');
+            adminMobileMenuOpen = false;
+            if (nextId && typeof onSelectTab === 'function') onSelectTab(nextId);
+          });
+        });
+      }
+
       function renderDashboardByRole(user) {
         if (!dashContent) return;
         if (typeof renderSuperAdminPanels === 'function') renderSuperAdminPanels(latestCloudSnap);
@@ -6415,19 +6579,27 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
             : 'Waiting for Firebase connection...';
           const syncStatusText = saLastSyncSummary ? `${saLastSyncSummary} (${cloudSummary})` : cloudSummary;
 
-          dashContent.innerHTML = `
-            <div class="rounded-2xl bg-white dark:bg-slate-900 border-2 border-indigo-500/35 p-6 space-y-5">
-              <div class="flex flex-wrap items-center justify-between gap-3">
-                <div class="min-w-0 flex-1">
-                  <span class="inline-block px-2.5 py-0.5 rounded bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 text-[10px] font-extrabold uppercase tracking-wider">Super Admin Command Center</span>
-                  <h2 class="text-lg font-black text-slate-950 dark:text-white mt-1">Firebase Sync, 10% Department Balances &amp; Admin Passwords</h2>
-                  <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">${isGoogleSuperAdmin ? 'Firebase is connected and active. Manage sync, department 10% balances, and admin passwords below.' : (!authReady ? 'Restoring saved Firebase connection...' : 'Connect once with your Super Admin Firebase email and password below to activate sync (no Google popup).')}</p>
-                </div>
-                <div id="sa-connected-bar" class="${isGoogleSuperAdmin ? '' : 'hidden'} flex flex-wrap items-center gap-2 px-3 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/25 text-xs max-w-full">
-                  <span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
-                  <span id="sa-connected-text" class="font-bold text-emerald-700 dark:text-emerald-400 break-all">Firebase Connected${isGoogleSuperAdmin ? ` · ${escapeHtml(fbUser.email || fbUser.displayName)}` : ''}</span>
-                  <button type="button" id="sa-google-disconnect-btn" class="ml-1 text-[11px] font-bold underline text-slate-500 hover:text-rose-500 cursor-pointer shrink-0">Disconnect</button>
-                </div>
+          const totalAdmin10Bal = Number(state.vendorAdminBalance || 0) + Number(state.scoutAdminBalance || 0) + Number(state.helperAdminBalance || 0);
+          const totalPartnersCount = (state.accounts || []).filter(a => ['vendor', 'scout', 'project_helper'].includes(a.role)).length;
+          const superMenuItems = [
+            { id: 'balances', label: '10% Balances', icon: '<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>' },
+            { id: 'accounts', label: 'Created Accounts', count: totalPartnersCount, icon: '<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>' },
+            { id: 'passwords', label: 'Admin Logins', count: 3, icon: '<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/></svg>' },
+            { id: 'sync', label: 'Firebase Sync', alertCount: isGoogleSuperAdmin ? 0 : 1, icon: '<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>' },
+          ];
+          const superSectionMeta = {
+            balances: { title: 'Department 10% Balances', sub: 'Commission balances and confirmed volume across Vendor, Scout, and Project Helper departments.' },
+            accounts: { title: 'All Created Partner Accounts', sub: 'Inspect, edit, rotate codes, or delete any Vendor, Campus Scout, or Project Helper.' },
+            passwords: { title: 'Department Admin Passwords & Access', sub: 'Rotate department admin access codes or jump directly into any admin console.' },
+            sync: { title: 'Firebase Connection & Cloud Sync', sub: 'Connect your Super Admin Firebase account and sync all records.' },
+          };
+          const activeMeta = superSectionMeta[superAdminTab] || superSectionMeta.balances;
+
+          const syncTabHtml = `
+            <div class="space-y-4">
+              <div id="sa-connected-bar" class="${isGoogleSuperAdmin ? '' : 'hidden'} flex flex-wrap items-center justify-between gap-2 p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-xs">
+                <span id="sa-connected-text" class="font-bold text-emerald-700 dark:text-emerald-400 break-all">Firebase Connected${isGoogleSuperAdmin ? ` · ${escapeHtml(fbUser.email || fbUser.displayName)}` : ''}</span>
+                <button type="button" id="sa-google-disconnect-btn" class="text-xs font-bold underline text-slate-600 dark:text-slate-300 hover:text-rose-500 cursor-pointer shrink-0">Disconnect</button>
               </div>
 
               <form id="sa-google-prompt-card" class="${(!authReady || isGoogleSuperAdmin) ? 'hidden ' : ''}p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 space-y-3">
@@ -6453,13 +6625,62 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
                   ${saSyncInFlight ? 'Syncing Everything...' : 'Sync Everything to Firebase'}
                 </button>
               </div>
-
-              <div id="sa-dash-body" class="space-y-3"></div>
             </div>
           `;
 
+          const superBodyHtml = superAdminTab === 'sync'
+            ? syncTabHtml
+            : `<div id="sa-dash-body" class="space-y-4"></div>`;
+
+          const superActionBtn = !isGoogleSuperAdmin && superAdminTab !== 'sync'
+            ? `<button type="button" id="sa-open-sync-btn" class="px-3.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold whitespace-nowrap cursor-pointer">Connect Firebase →</button>`
+            : '';
+
+          dashContent.innerHTML = `
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+              <div class="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                <span class="text-xs text-slate-500 dark:text-slate-400">Total 10% Admin Pool</span>
+                <p class="font-mono tabular-nums text-2xl font-black text-indigo-600 dark:text-indigo-400 mt-1">₦${totalAdmin10Bal.toLocaleString()}</p>
+              </div>
+              <div class="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                <span class="text-xs text-slate-500 dark:text-slate-400">Created Partner Accounts</span>
+                <p class="font-mono tabular-nums text-2xl font-black text-slate-950 dark:text-white mt-1">${totalPartnersCount}</p>
+              </div>
+              <div class="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                <span class="text-xs text-slate-500 dark:text-slate-400">Department Admins</span>
+                <p class="font-mono tabular-nums text-2xl font-black text-slate-950 dark:text-white mt-1">3</p>
+              </div>
+              <div class="p-4 rounded-xl bg-white dark:bg-slate-900 border ${isGoogleSuperAdmin ? 'border-emerald-500/40' : 'border-amber-400'}">
+                <span class="text-xs text-slate-500 dark:text-slate-400">Firebase Status</span>
+                <p class="text-base font-black mt-1 ${isGoogleSuperAdmin ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}">${isGoogleSuperAdmin ? 'Connected' : (!authReady ? 'Connecting...' : 'Action Needed')}</p>
+              </div>
+            </div>
+
+            ${renderAdminWorkspaceShell({
+              accent: 'indigo',
+              menuTitle: 'Super Admin Menu',
+              items: superMenuItems,
+              activeId: superAdminTab,
+              sectionTitle: activeMeta.title,
+              sectionSubtitle: activeMeta.sub,
+              headerActionHtml: superActionBtn,
+              contentHtml: superBodyHtml
+            })}
+          `;
+
+          bindAdminWorkspaceShell(
+            (nextTab) => { superAdminTab = nextTab; renderDashboardByRole(user); },
+            () => { renderDashboardByRole(user); }
+          );
+          document.getElementById('sa-open-sync-btn')?.addEventListener('click', () => {
+            superAdminTab = 'sync';
+            renderDashboardByRole(user);
+          });
+
           const saBody = document.getElementById('sa-dash-body');
-          renderSuperAdminSecurityList(saBody);
+          if (saBody) {
+            renderSuperAdminSecurityList(saBody, superAdminTab);
+          }
 
           const saConnectFormEl = document.getElementById('sa-google-prompt-card');
           const saGoogleBtnEl = document.getElementById('sa-dash-google-btn');
@@ -6532,7 +6753,297 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
           const pendingAdmin10 = pendingOrders.reduce((s, o) => s + Number(o.adminCommission || 0), 0);
           const pendingVendorEscrow = pendingOrders.reduce((s, o) => s + Number(o.vendorShare || 0), 0);
           const adminCommissionBal = Number(state.vendorAdminBalance || 0);
-          const tabVendorsActive = vendorAdminTab === 'vendors';
+
+          const vaMenuItems = [
+            { id: 'vendors', label: 'Vendors', count: vendors.length, icon: '<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>' },
+            { id: 'add_vendor', label: 'Add Vendor', icon: '<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>' },
+            { id: 'orders', label: 'Orders & Confirm', count: allOrders.length, alertCount: pendingOrders.length, icon: '<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>' },
+            { id: 'products', label: 'Market Products', count: state.products.length, icon: '<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"/></svg>' },
+            { id: 'boosts', label: 'Top Boosts', count: allBoosts.length, alertCount: pendingBoosts.length, icon: '<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z"/></svg>' },
+            { id: 'withdrawals', label: 'Withdrawals', count: state.withdrawals.length, alertCount: pendingWithdrawals, icon: '<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"/></svg>' },
+          ];
+          const validVaIds = vaMenuItems.map(i => i.id);
+          if (!validVaIds.includes(vendorAdminTab)) vendorAdminTab = 'vendors';
+
+          const vaMeta = {
+            vendors: { title: `Registered Vendors (${vendors.length})`, sub: 'Manage vendor profiles, campus locations, wallet balances, and login codes.' },
+            add_vendor: { title: 'Add Vendor & Create Login Code', sub: 'Create a vendor account with location, opening balance, and access code (min 4 characters).' },
+            orders: { title: 'Order Confirmations & Market Desk', sub: 'Verify UBA transfers to UBA 2150445461 before releasing vendor payouts and 10% commission.' },
+            products: { title: `General Market Product Control (${state.products.length})`, sub: 'Publish vendor items to the live UniNest Marketplace or hide/remove them anytime.' },
+            boosts: { title: `Top Vendor Boost Requests (${allBoosts.length})`, sub: 'Review and activate 30-day Top Vendor featured spot requests (₦2,000).' },
+            withdrawals: { title: `Vendor Withdrawal Approvals (${state.withdrawals.length})`, sub: 'Approve or reject pending vendor balance payout requests.' },
+          }[vendorAdminTab];
+
+          let vaBodyHtml = '';
+          if (vendorAdminTab === 'vendors') {
+            vaBodyHtml = vendors.length === 0 ? `
+              <div class="py-10 text-center space-y-3">
+                <p class="text-xs text-slate-500 dark:text-slate-400">No vendors registered yet.</p>
+                <button type="button" data-va-goto="add_vendor" class="px-4 py-2 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold cursor-pointer">+ Add First Vendor</button>
+              </div>
+            ` : `
+              <!-- Mobile stacked cards -->
+              <div class="md:hidden divide-y divide-slate-200 dark:divide-slate-800 border-t border-slate-200 dark:border-slate-800">
+                ${vendors.map(v => `
+                  <div class="py-4 space-y-2.5">
+                    <div class="flex items-start justify-between gap-3">
+                      <div class="flex items-center gap-2.5 min-w-0">
+                        ${renderAvatarBoxHtml(v.avatar, v.name, 'w-9 h-9 rounded-lg shrink-0 border border-slate-200 dark:border-slate-700', 'text-[11px] bg-orange-500')}
+                        <div class="min-w-0">
+                          <span class="font-bold text-sm text-slate-900 dark:text-white block truncate">${escapeHtml(v.name)}</span>
+                          <span class="text-[11px] text-slate-500 dark:text-slate-400 block truncate">${escapeHtml(v.university || inferVendorUniversity(v.location))} · ${escapeHtml(v.location)}</span>
+                        </div>
+                      </div>
+                      <span class="font-mono tabular-nums text-xs font-black text-emerald-600 dark:text-emerald-400 shrink-0">₦${Number(v.balance || 0).toLocaleString()}</span>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-mono text-slate-600 dark:text-slate-300">
+                      <span>Login: <strong class="text-slate-900 dark:text-white">${escapeHtml(v.loginName)}</strong></span>
+                      <span>Code: <strong class="text-orange-500">${escapeHtml(v.code)}</strong></span>
+                      ${v.isFeatured ? `<span class="font-sans font-bold text-amber-600 dark:text-amber-400">★ Top Vendor</span>` : ''}
+                    </div>
+                    <div class="flex flex-wrap gap-1.5 pt-1">
+                      <button type="button" data-va-edit="${escapeHtml(v.id)}" class="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 hover:border-orange-500 text-xs font-bold cursor-pointer">Edit</button>
+                      <button type="button" data-va-regen="${escapeHtml(v.id)}" class="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 hover:border-orange-500 text-xs font-bold cursor-pointer">New Code</button>
+                      <button type="button" data-va-delete="${escapeHtml(v.id)}" class="px-3 py-1.5 rounded-lg bg-red-600/10 text-red-600 dark:text-red-400 border border-red-500/30 hover:bg-red-600 hover:text-white text-xs font-bold cursor-pointer transition">Delete</button>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+              <!-- Desktop clean table -->
+              <div class="hidden md:block overflow-x-auto">
+                <table class="w-full text-left text-xs border-collapse">
+                  <thead>
+                    <tr class="border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400">
+                      <th class="py-2.5 pr-3 font-semibold">Vendor</th>
+                      <th class="py-2.5 pr-3 font-semibold">University / Location</th>
+                      <th class="py-2.5 pr-3 font-semibold">Balance</th>
+                      <th class="py-2.5 pr-3 font-semibold">Login / Code</th>
+                      <th class="py-2.5 font-semibold text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                    ${vendors.map(v => `
+                      <tr>
+                        <td class="py-3 pr-3">
+                          <div class="flex items-center gap-2.5">
+                            ${renderAvatarBoxHtml(v.avatar, v.name, 'w-8 h-8 rounded-lg shrink-0 border border-slate-200 dark:border-slate-700', 'text-[11px] bg-orange-500')}
+                            <div>
+                              <span class="font-bold text-slate-900 dark:text-white block">${escapeHtml(v.name)}</span>
+                              ${v.isFeatured ? `<span class="text-[11px] font-bold text-amber-600 dark:text-amber-400">★ Top Vendor (${escapeHtml(v.featuredPlan || 'Active')})</span>` : `<span class="text-[11px] text-slate-400">Standard Shop</span>`}
+                            </div>
+                          </div>
+                        </td>
+                        <td class="py-3 pr-3 text-slate-600 dark:text-slate-300">
+                          <span class="block font-semibold text-slate-800 dark:text-slate-200">${escapeHtml(v.university || inferVendorUniversity(v.location))}</span>
+                          <span class="text-[11px] text-slate-500">${escapeHtml(v.location)}</span>
+                        </td>
+                        <td class="py-3 pr-3 font-mono tabular-nums font-bold text-emerald-600 dark:text-emerald-400">₦${Number(v.balance || 0).toLocaleString()}</td>
+                        <td class="py-3 pr-3 font-mono text-[11px]">
+                          <span class="block text-slate-800 dark:text-slate-200">${escapeHtml(v.loginName)}</span>
+                          <span class="text-orange-500 font-bold">${escapeHtml(v.code)}</span>
+                        </td>
+                        <td class="py-3 text-right whitespace-nowrap">
+                          <div class="inline-flex flex-wrap justify-end gap-1.5">
+                            <button type="button" data-va-edit="${escapeHtml(v.id)}" class="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 hover:border-orange-500 text-[11px] font-bold cursor-pointer">Edit</button>
+                            <button type="button" data-va-regen="${escapeHtml(v.id)}" class="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 hover:border-orange-500 text-[11px] font-bold cursor-pointer">New Code</button>
+                            <button type="button" data-va-delete="${escapeHtml(v.id)}" class="px-2.5 py-1.5 rounded-lg bg-red-600/10 text-red-600 dark:text-red-400 border border-red-500/30 hover:bg-red-600 hover:text-white text-[11px] font-bold cursor-pointer transition">Delete</button>
+                          </div>
+                        </td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+            `;
+          } else if (vendorAdminTab === 'add_vendor') {
+            vaBodyHtml = `
+              <form id="va-add-vendor-form" class="max-w-xl space-y-3.5">
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Vendor Business Name *</label>
+                  <input type="text" id="va-v-name" required minlength="2" placeholder="e.g., Campus Gadget Hub" class="w-full px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">University *</label>
+                  <input type="text" id="va-v-uni" required minlength="2" placeholder="e.g., Niger Delta University (NDU)" class="w-full px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Location / Gate *</label>
+                    <input type="text" id="va-v-loc" required minlength="2" placeholder="e.g., Amassoma Main Gate" class="w-full px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
+                  </div>
+                  <div>
+                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Opening Balance (₦)</label>
+                    <input type="number" id="va-v-bal" value="0" min="0" class="w-full px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono tabular-nums text-slate-900 dark:text-white">
+                  </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Login Name *</label>
+                    <input type="text" id="va-v-login" required minlength="2" placeholder="e.g., gadgethub" class="w-full px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
+                  </div>
+                  <div>
+                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Login Code * (min 4 chars)</label>
+                    <div class="flex gap-1.5">
+                      <input type="text" id="va-v-code" required minlength="4" value="${generateCode('VND')}" class="w-full px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono font-bold text-slate-900 dark:text-white">
+                      <button type="button" id="va-gen-code-btn" class="px-3 py-2 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-xs font-bold cursor-pointer shrink-0">New</button>
+                    </div>
+                  </div>
+                </div>
+                <button type="submit" class="w-full sm:w-auto py-2.5 px-6 rounded-lg bg-orange-500 hover:bg-orange-600 text-white font-bold text-xs uppercase cursor-pointer">
+                  Add Vendor &amp; Save Code
+                </button>
+              </form>
+            `;
+          } else if (vendorAdminTab === 'orders') {
+            vaBodyHtml = `
+              <div class="space-y-6">
+                <div>
+                  <h3 class="text-sm font-black text-slate-950 dark:text-white mb-3">Pending Customer Order Confirmations (${pendingOrders.length})</h3>
+                  <div class="space-y-2.5 max-h-72 overflow-y-auto pr-1">
+                    ${pendingOrders.length === 0 ? `<p class="text-xs text-slate-500">All submitted orders have been reviewed.</p>` : pendingOrders.map(ord => `
+                      <div class="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/25 text-xs space-y-2">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                          <span class="font-extrabold text-slate-950 dark:text-white min-w-0 break-words">${escapeHtml(ord.productTitle)} (×${Number(ord.qty || 1)})</span>
+                          <span class="font-mono tabular-nums font-black text-slate-950 dark:text-white shrink-0">₦${Number(ord.total || 0).toLocaleString()}</span>
+                        </div>
+                        <p class="text-[11px] text-slate-600 dark:text-slate-300 break-words">${escapeHtml(ord.vendorName)} · Buyer: <strong>${escapeHtml(ord.customerName)}</strong> (${escapeHtml(ord.customerPhone || '')})</p>
+                        <p class="text-[11px] font-mono tabular-nums text-amber-700 dark:text-amber-300 break-words">Ref: ${escapeHtml(ord.paymentRef || 'Transfer')} · Vendor Payout: ₦${Number(ord.vendorShare || 0).toLocaleString()} + 10% Admin Fee: ₦${Number(ord.adminCommission || 0).toLocaleString()}</p>
+                        <div class="flex flex-wrap gap-2 pt-1">
+                          <button type="button" data-va-order-act="confirmed" data-order-id="${escapeHtml(ord.id)}" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">Confirm Payment &amp; Release Money ✓</button>
+                          <button type="button" data-va-order-act="rejected" data-order-id="${escapeHtml(ord.id)}" class="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-bold cursor-pointer">Reject ✕</button>
+                        </div>
+                      </div>
+                    `).join('')}
+                  </div>
+                </div>
+
+                <div class="pt-5 border-t border-slate-200 dark:border-slate-800">
+                  <h3 class="text-sm font-black text-slate-950 dark:text-white mb-3">All Orders Ledger (${allOrders.length})</h3>
+                  <div class="divide-y divide-slate-200 dark:divide-slate-800 border-t border-slate-200 dark:border-slate-800 max-h-64 overflow-y-auto">
+                    ${allOrders.length === 0 ? `<p class="text-xs text-slate-500 py-3">No marketplace orders yet.</p>` : allOrders.map(ord => {
+                      const st = ord.paymentStatus || 'confirmed';
+                      return `
+                        <div class="py-3 text-xs space-y-1">
+                          <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span class="font-bold text-slate-900 dark:text-white min-w-0 break-words">${escapeHtml(ord.productTitle)} (×${Number(ord.qty || 1)})</span>
+                            <span class="font-bold uppercase text-[11px] shrink-0 ${st === 'confirmed' ? 'text-emerald-600' : st === 'rejected' ? 'text-red-500' : 'text-amber-600'}">${escapeHtml(st.replace('_', ' '))}</span>
+                          </div>
+                          <p class="text-[11px] text-slate-500 dark:text-slate-400 break-words">${escapeHtml(ord.vendorName)} · Buyer: ${escapeHtml(ord.customerName)} · <span class="font-mono tabular-nums">₦${Number(ord.total || 0).toLocaleString()}</span></p>
+                        </div>
+                      `;
+                    }).join('')}
+                  </div>
+                </div>
+
+                ${marketDesks.length > 0 ? `
+                  <div class="pt-5 border-t border-slate-200 dark:border-slate-800 space-y-2.5">
+                    <h3 class="text-sm font-black text-slate-950 dark:text-white">Market Concierge Forms (${marketDesks.length})</h3>
+                    <div class="divide-y divide-slate-200 dark:divide-slate-800 border-t border-slate-200 dark:border-slate-800">
+                      ${marketDesks.map(sub => `
+                        <div class="py-3 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                          <div class="min-w-0 flex-1">
+                            <p class="font-bold text-slate-900 dark:text-white break-words">${escapeHtml(sub.studentName)} (${escapeHtml(sub.school)})</p>
+                            <p class="text-[11px] text-slate-500 break-words">${escapeHtml(sub.summary)}</p>
+                          </div>
+                          ${sub.status === 'pending_review' ? `
+                            <div class="flex gap-1.5 shrink-0 self-start sm:self-center">
+                              <button type="button" data-sub-act="confirmed" data-sub-id="${escapeHtml(sub.id)}" class="px-3 py-1 rounded-lg bg-emerald-600 text-white font-bold cursor-pointer">Confirm ✓</button>
+                              <button type="button" data-sub-act="rejected" data-sub-id="${escapeHtml(sub.id)}" class="px-3 py-1 rounded-lg bg-red-600 text-white font-bold cursor-pointer">✕</button>
+                            </div>
+                          ` : `<span class="font-bold uppercase text-[11px] shrink-0 ${sub.status === 'confirmed' ? 'text-emerald-600' : 'text-red-500'}">${escapeHtml(sub.status)}</span>`}
+                        </div>
+                      `).join('')}
+                    </div>
+                  </div>
+                ` : ''}
+              </div>
+            `;
+          } else if (vendorAdminTab === 'products') {
+            vaBodyHtml = state.products.length === 0 ? `<p class="text-xs text-slate-500 py-4">No vendor products listed yet.</p>` : `
+              <div class="divide-y divide-slate-200 dark:divide-slate-800 border-t border-slate-200 dark:border-slate-800 max-h-[28rem] overflow-y-auto">
+                ${state.products.map(p => {
+                  const v = getVendorById(p.vendorId);
+                  const isPub = p.status === 'published';
+                  return `
+                    <div class="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div class="flex items-center gap-3 min-w-0">
+                        <div class="w-14 h-12 rounded-lg overflow-hidden bg-slate-100 dark:bg-slate-800 shrink-0">${renderProductMediaHtml(p.image, p.title, p.category, true)}</div>
+                        <div class="min-w-0">
+                          <p class="text-xs font-extrabold text-slate-900 dark:text-white truncate">${escapeHtml(p.title)}</p>
+                          <p class="text-[11px] text-slate-500 dark:text-slate-400">${v ? escapeHtml(v.name) : 'Vendor'} · <span class="font-mono tabular-nums font-bold text-slate-800 dark:text-slate-200">₦${Number(p.price).toLocaleString()}</span></p>
+                          <span class="text-[11px] font-bold ${isPub ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-500'}">${isPub ? 'Published' : 'Removed / Hidden'}</span>
+                        </div>
+                      </div>
+                      <div class="flex items-center gap-2 shrink-0">
+                        ${isPub
+                          ? `<button type="button" data-va-toggle-prod="${escapeHtml(p.id)}" data-next-status="removed" class="px-3.5 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-bold cursor-pointer whitespace-nowrap">Remove</button>`
+                          : `<button type="button" data-va-toggle-prod="${escapeHtml(p.id)}" data-next-status="published" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer whitespace-nowrap">Publish</button>`
+                        }
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            `;
+          } else if (vendorAdminTab === 'boosts') {
+            vaBodyHtml = allBoosts.length === 0 ? `<p class="text-xs text-slate-500 py-4">No Top Vendor boost requests recorded yet.</p>` : `
+              <div class="divide-y divide-slate-200 dark:divide-slate-800 border-t border-slate-200 dark:border-slate-800 max-h-[28rem] overflow-y-auto">
+                ${allBoosts.map(fp => {
+                  const st = fp.status || 'confirmed';
+                  return `
+                    <div class="py-3.5 text-xs space-y-2 ${st === 'pending_confirmation' ? 'bg-amber-500/5 px-3 rounded-xl my-1' : ''}">
+                      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div class="min-w-0 flex-1">
+                          <span class="font-bold text-slate-900 dark:text-white block break-words">${escapeHtml(fp.vendorName)}</span>
+                          <span class="text-[11px] text-slate-500 dark:text-slate-400 break-words block">${escapeHtml(fp.plan)} · ${escapeHtml(fp.method)}</span>
+                        </div>
+                        <div class="text-left sm:text-right shrink-0">
+                          <span class="font-mono tabular-nums font-bold text-amber-600 dark:text-amber-400 block">₦${Number(fp.amount).toLocaleString()}</span>
+                          <span class="text-[11px] font-bold uppercase ${st === 'confirmed' ? 'text-emerald-600' : st === 'rejected' ? 'text-red-500' : 'text-amber-600'}">${escapeHtml(st.replace('_', ' '))}</span>
+                        </div>
+                      </div>
+                      ${st === 'pending_confirmation' ? `
+                        <div class="flex flex-wrap gap-2 pt-1">
+                          <button type="button" data-va-boost-act="confirmed" data-boost-id="${escapeHtml(fp.id)}" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">Confirm Boost ✓</button>
+                          <button type="button" data-va-boost-act="rejected" data-boost-id="${escapeHtml(fp.id)}" class="px-3.5 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-bold cursor-pointer">Reject ✕</button>
+                        </div>
+                      ` : ''}
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            `;
+          } else {
+            vaBodyHtml = state.withdrawals.length === 0 ? `<p class="text-xs text-slate-500 py-4">No withdrawal requests yet.</p>` : `
+              <div class="divide-y divide-slate-200 dark:divide-slate-800 border-t border-slate-200 dark:border-slate-800 max-h-[28rem] overflow-y-auto">
+                ${state.withdrawals.map(w => `
+                  <div class="py-3.5 space-y-2">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                      <span class="text-xs font-extrabold text-slate-900 dark:text-white min-w-0">${escapeHtml(w.vendorName)}</span>
+                      <span class="font-mono tabular-nums text-sm font-black text-orange-500 shrink-0">₦${Number(w.amount).toLocaleString()}</span>
+                    </div>
+                    <p class="text-[11px] text-slate-500 dark:text-slate-400 break-words">${escapeHtml(w.location || '')} · ${escapeHtml(w.bank)}</p>
+                    <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                      <span class="text-[11px] font-bold ${w.status === 'approved' ? 'text-emerald-600' : w.status === 'rejected' ? 'text-red-500' : 'text-amber-600'} uppercase">${escapeHtml(w.status)}</span>
+                      ${w.status === 'pending' ? `
+                        <div class="flex flex-wrap gap-2">
+                          <button type="button" data-wd-action="approve" data-wd-id="${escapeHtml(w.id)}" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">Approve</button>
+                          <button type="button" data-wd-action="reject" data-wd-id="${escapeHtml(w.id)}" class="px-3.5 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-bold cursor-pointer">Reject</button>
+                        </div>
+                      ` : ''}
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            `;
+          }
+
+          const vaActionBtn = vendorAdminTab === 'vendors'
+            ? `<button type="button" data-va-goto="add_vendor" class="px-3.5 py-2 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold whitespace-nowrap cursor-pointer">+ Add Vendor</button>`
+            : (vendorAdminTab === 'add_vendor'
+              ? `<button type="button" data-va-goto="vendors" class="px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 whitespace-nowrap cursor-pointer">← All Vendors</button>`
+              : '');
+
           dashContent.innerHTML = `
             <div class="grid grid-cols-2 lg:grid-cols-6 gap-4">
               <div class="p-4 rounded-xl bg-white dark:bg-slate-900 border ${pendingConfirmTotal > 0 ? 'border-amber-400 bg-amber-500/5' : 'border-slate-200 dark:border-slate-800'}">
@@ -6563,256 +7074,29 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
               </div>
             </div>
 
-            <!-- Internal Tabs -->
-            <div class="flex flex-wrap items-center gap-1 p-1 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 w-full sm:w-fit">
-              <button type="button" id="va-tab-vendors" class="flex-1 sm:flex-initial px-3 sm:px-4 py-2 rounded-lg text-xs font-bold text-center transition cursor-pointer ${tabVendorsActive ? 'bg-orange-500 text-white' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'}">
-                01. Vendors, Location, Balance &amp; Codes
-              </button>
-              <button type="button" id="va-tab-market" class="flex-1 sm:flex-initial px-3 sm:px-4 py-2 rounded-lg text-xs font-bold text-center transition cursor-pointer ${!tabVendorsActive ? 'bg-orange-500 text-white' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'}">
-                02. Confirmations, Market &amp; Withdrawals ${pendingConfirmTotal > 0 ? `(${pendingConfirmTotal})` : ''}
-              </button>
-            </div>
-
-            ${tabVendorsActive ? `
-              <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                <div class="lg:col-span-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6">
-                  <h2 class="text-base font-black text-slate-950 dark:text-white">Add Vendor &amp; Create Login Code</h2>
-                  <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Create a vendor account with location, initial balance, and access code (min 4 characters) for the single login port.</p>
-                  <form id="va-add-vendor-form" class="mt-4 space-y-3">
-                    <div>
-                      <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Vendor Business Name *</label>
-                      <input type="text" id="va-v-name" required minlength="2" placeholder="e.g., Campus Gadget Hub" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
-                    </div>
-                    <div>
-                      <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">University *</label>
-                      <input type="text" id="va-v-uni" required minlength="2" placeholder="e.g., Niger Delta University (NDU)" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
-                    </div>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <div>
-                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Location / Gate *</label>
-                        <input type="text" id="va-v-loc" required minlength="2" placeholder="e.g., Amassoma Main Gate" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
-                      </div>
-                      <div>
-                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Opening Balance (₦)</label>
-                        <input type="number" id="va-v-bal" value="0" min="0" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono text-slate-900 dark:text-white">
-                      </div>
-                    </div>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <div>
-                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Login Name *</label>
-                        <input type="text" id="va-v-login" required minlength="2" placeholder="e.g., gadgethub" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
-                      </div>
-                      <div>
-                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Login Code * (min 4 chars)</label>
-                        <div class="flex gap-1.5">
-                          <input type="text" id="va-v-code" required minlength="4" value="${generateCode('VND')}" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono font-bold text-slate-900 dark:text-white">
-                          <button type="button" id="va-gen-code-btn" class="px-2.5 py-2 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-[11px] font-bold cursor-pointer shrink-0">New</button>
-                        </div>
-                      </div>
-                    </div>
-                    <button type="submit" class="w-full py-2.5 px-4 rounded-lg bg-orange-500 hover:bg-orange-600 text-white font-bold text-xs uppercase cursor-pointer">
-                      Add Vendor &amp; Save Code
-                    </button>
-                  </form>
-                </div>
-
-                <div class="lg:col-span-7 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 overflow-x-auto">
-                  <h2 class="text-base font-black text-slate-950 dark:text-white mb-4">Registered Vendors, Universities &amp; Balances</h2>
-                  <table class="w-full text-left text-xs border-collapse">
-                    <thead>
-                      <tr class="border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400">
-                        <th class="py-2 pr-3 font-semibold">Vendor</th>
-                        <th class="py-2 pr-3 font-semibold">University / Location</th>
-                        <th class="py-2 pr-3 font-semibold">Balance</th>
-                        <th class="py-2 pr-3 font-semibold">Login / Code</th>
-                        <th class="py-2 font-semibold text-right">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
-                      ${vendors.map(v => `
-                        <tr>
-                          <td class="py-3 pr-3">
-                            <div class="flex items-center gap-2.5">
-                              ${renderAvatarBoxHtml(v.avatar, v.name, 'w-8 h-8 rounded-lg shrink-0 border border-slate-200 dark:border-slate-700', 'text-[11px] bg-orange-500')}
-                              <div>
-                                <span class="font-bold text-slate-900 dark:text-white block">${escapeHtml(v.name)}</span>
-                                ${v.isFeatured ? `<span class="text-[10px] font-extrabold text-amber-600 dark:text-amber-400">★ Top Vendor (${escapeHtml(v.featuredPlan || 'Active')})</span>` : `<span class="text-[10px] text-slate-400">Standard Shop</span>`}
-                              </div>
-                            </div>
-                          </td>
-                          <td class="py-3 pr-3 text-slate-600 dark:text-slate-300">
-                            <span class="block font-semibold text-slate-800 dark:text-slate-200">${escapeHtml(v.university || inferVendorUniversity(v.location))}</span>
-                            <span class="text-[11px] text-slate-500">${escapeHtml(v.location)}</span>
-                          </td>
-                          <td class="py-3 pr-3 font-mono tabular-nums font-bold text-emerald-600 dark:text-emerald-400">₦${Number(v.balance || 0).toLocaleString()}</td>
-                          <td class="py-3 pr-3 font-mono text-[11px]">
-                            <span class="block text-slate-800 dark:text-slate-200">${escapeHtml(v.loginName)}</span>
-                            <span class="text-orange-500 font-bold">${escapeHtml(v.code)}</span>
-                          </td>
-                          <td class="py-3 text-right whitespace-nowrap">
-                            <div class="inline-flex flex-wrap justify-end gap-1.5">
-                              <button type="button" data-va-edit="${escapeHtml(v.id)}" class="px-2.5 py-1 rounded border border-slate-300 dark:border-slate-700 hover:border-orange-500 text-[11px] font-bold cursor-pointer">Edit</button>
-                              <button type="button" data-va-regen="${escapeHtml(v.id)}" class="px-2.5 py-1 rounded border border-slate-300 dark:border-slate-700 hover:border-orange-500 text-[11px] font-bold cursor-pointer">New Code</button>
-                              <button type="button" data-va-delete="${escapeHtml(v.id)}" class="px-2.5 py-1 rounded bg-red-600/10 text-red-600 dark:text-red-400 border border-red-500/30 hover:bg-red-600 hover:text-white text-[11px] font-bold cursor-pointer transition">Delete</button>
-                            </div>
-                          </td>
-                        </tr>
-                      `).join('')}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            ` : `
-              <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                <div class="lg:col-span-6 space-y-6">
-                  <div class="rounded-2xl bg-white dark:bg-slate-900 border ${pendingOrders.length > 0 ? 'border-amber-400' : 'border-slate-200 dark:border-slate-800'} p-6">
-                    <h2 class="text-base font-black text-slate-950 dark:text-white">Pending Customer Order Confirmations (${pendingOrders.length})</h2>
-                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-1 mb-3">Verify customer bank transfer to UBA 2150445461 before releasing vendor payout &amp; 10% admin commission.</p>
-                    <div class="space-y-2.5 max-h-72 overflow-y-auto pr-1">
-                      ${pendingOrders.length === 0 ? `<p class="text-xs text-slate-500">All submitted orders have been reviewed.</p>` : pendingOrders.map(ord => `
-                        <div class="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/25 text-xs space-y-2">
-                          <div class="flex flex-wrap items-center justify-between gap-2">
-                            <span class="font-extrabold text-slate-950 dark:text-white min-w-0 break-words">${escapeHtml(ord.productTitle)} (×${Number(ord.qty || 1)})</span>
-                            <span class="font-mono font-black text-slate-950 dark:text-white shrink-0">₦${Number(ord.total || 0).toLocaleString()}</span>
-                          </div>
-                          <p class="text-[11px] text-slate-600 dark:text-slate-300 break-words">${escapeHtml(ord.vendorName)} · Buyer: <strong>${escapeHtml(ord.customerName)}</strong> (${escapeHtml(ord.customerPhone || '')})</p>
-                          <p class="text-[11px] font-mono text-amber-700 dark:text-amber-300 break-words">Ref: ${escapeHtml(ord.paymentRef || 'Transfer')} · Vendor Payout: ₦${Number(ord.vendorShare || 0).toLocaleString()} + 10% Admin Fee: ₦${Number(ord.adminCommission || 0).toLocaleString()}</p>
-                          <div class="flex flex-wrap gap-2 pt-1">
-                            <button type="button" data-va-order-act="confirmed" data-order-id="${escapeHtml(ord.id)}" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold cursor-pointer">Confirm Payment &amp; Release Money ✓</button>
-                            <button type="button" data-va-order-act="rejected" data-order-id="${escapeHtml(ord.id)}" class="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-[11px] font-bold cursor-pointer">Reject ✕</button>
-                          </div>
-                        </div>
-                      `).join('')}
-                    </div>
-                  </div>
-
-                  <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6">
-                    <h2 class="text-base font-black text-slate-950 dark:text-white">General Market Product Control</h2>
-                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-1 mb-4">Publish vendor products to the live UniNest Marketplace tab or remove them anytime.</p>
-                    <div class="space-y-3 max-h-80 overflow-y-auto pr-1">
-                      ${state.products.map(p => {
-                        const v = getVendorById(p.vendorId);
-                        const isPub = p.status === 'published';
-                        return `
-                          <div class="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                            <div class="flex items-center gap-3 min-w-0">
-                              <div class="w-14 h-12 rounded-lg overflow-hidden bg-slate-100 dark:bg-slate-800 shrink-0">${renderProductMediaHtml(p.image, p.title, p.category, true)}</div>
-                              <div class="min-w-0">
-                                <p class="text-xs font-extrabold text-slate-900 dark:text-white truncate">${escapeHtml(p.title)}</p>
-                                <p class="text-[11px] text-slate-500 dark:text-slate-400">${v ? escapeHtml(v.name) : 'Vendor'} · <span class="font-mono font-bold text-slate-800 dark:text-slate-200">₦${Number(p.price).toLocaleString()}</span></p>
-                                <span class="text-[11px] font-bold ${isPub ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-500'}">${isPub ? 'Published' : 'Removed / Hidden'}</span>
-                              </div>
-                            </div>
-                            <div class="flex items-center gap-2 shrink-0">
-                              ${isPub
-                                ? `<button type="button" data-va-toggle-prod="${escapeHtml(p.id)}" data-next-status="removed" class="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-bold cursor-pointer">Remove</button>`
-                                : `<button type="button" data-va-toggle-prod="${escapeHtml(p.id)}" data-next-status="published" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">Publish</button>`
-                              }
-                            </div>
-                          </div>
-                        `;
-                      }).join('')}
-                    </div>
-                  </div>
-                </div>
-
-                <div class="lg:col-span-6 space-y-6">
-                  <div class="rounded-2xl bg-white dark:bg-slate-900 border ${pendingBoosts.length > 0 ? 'border-amber-400' : 'border-slate-200 dark:border-slate-800'} p-6">
-                    <h2 class="text-base font-black text-slate-950 dark:text-white">Top Vendor Boost Requests (${allBoosts.length})</h2>
-                    <div class="mt-3 space-y-2.5 max-h-60 overflow-y-auto pr-1">
-                      ${allBoosts.length === 0 ? `<p class="text-xs text-slate-500">No Top Vendor boost requests recorded yet.</p>` : allBoosts.map(fp => {
-                        const st = fp.status || 'confirmed';
-                        return `
-                          <div class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs space-y-2">
-                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                              <div class="min-w-0 flex-1">
-                                <span class="font-bold text-slate-900 dark:text-white block break-words">${escapeHtml(fp.vendorName)}</span>
-                                <span class="text-[11px] text-slate-500 dark:text-slate-400 break-words block">${escapeHtml(fp.plan)} · ${escapeHtml(fp.method)}</span>
-                              </div>
-                              <div class="text-left sm:text-right shrink-0">
-                                <span class="font-mono font-bold text-amber-600 dark:text-amber-400 block">₦${Number(fp.amount).toLocaleString()}</span>
-                                <span class="text-[10px] font-bold uppercase ${st === 'confirmed' ? 'text-emerald-600' : st === 'rejected' ? 'text-red-500' : 'text-amber-600'}">${escapeHtml(st.replace('_', ' '))}</span>
-                              </div>
-                            </div>
-                            ${st === 'pending_confirmation' ? `
-                              <div class="flex flex-wrap gap-2 pt-1">
-                                <button type="button" data-va-boost-act="confirmed" data-boost-id="${escapeHtml(fp.id)}" class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold cursor-pointer">Confirm Boost ✓</button>
-                                <button type="button" data-va-boost-act="rejected" data-boost-id="${escapeHtml(fp.id)}" class="px-3 py-1 rounded-lg bg-red-600 hover:bg-red-700 text-white text-[11px] font-bold cursor-pointer">Reject ✕</button>
-                              </div>
-                            ` : ''}
-                          </div>
-                        `;
-                      }).join('')}
-                    </div>
-                  </div>
-
-                  <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6">
-                    <h2 class="text-base font-black text-slate-950 dark:text-white">Vendor Withdrawal Approvals</h2>
-                    <div class="mt-3 space-y-3 max-h-56 overflow-y-auto pr-1">
-                      ${state.withdrawals.length === 0 ? `<p class="text-xs text-slate-500">No withdrawal requests yet.</p>` : state.withdrawals.map(w => `
-                        <div class="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 space-y-2">
-                          <div class="flex flex-wrap items-center justify-between gap-2">
-                            <span class="text-xs font-extrabold text-slate-900 dark:text-white min-w-0">${escapeHtml(w.vendorName)}</span>
-                            <span class="font-mono tabular-nums text-sm font-black text-orange-500 shrink-0">₦${Number(w.amount).toLocaleString()}</span>
-                          </div>
-                          <p class="text-[11px] text-slate-500 dark:text-slate-400 break-words">${escapeHtml(w.location || '')} · ${escapeHtml(w.bank)}</p>
-                          <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
-                            <span class="text-[11px] font-bold ${w.status === 'approved' ? 'text-emerald-600' : w.status === 'rejected' ? 'text-red-500' : 'text-amber-600'} uppercase">${escapeHtml(w.status)}</span>
-                            ${w.status === 'pending' ? `
-                              <div class="flex flex-wrap gap-2">
-                                <button type="button" data-wd-action="approve" data-wd-id="${escapeHtml(w.id)}" class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold cursor-pointer">Approve</button>
-                                <button type="button" data-wd-action="reject" data-wd-id="${escapeHtml(w.id)}" class="px-3 py-1 rounded-lg bg-red-600 hover:bg-red-700 text-white text-[11px] font-bold cursor-pointer">Reject</button>
-                              </div>
-                            ` : ''}
-                          </div>
-                        </div>
-                      `).join('')}
-                    </div>
-                  </div>
-
-                  <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6">
-                    <h2 class="text-base font-black text-slate-950 dark:text-white">All Orders Ledger &amp; Market Desk (${allOrders.length})</h2>
-                    <div class="mt-3 space-y-2 max-h-56 overflow-y-auto pr-1">
-                      ${allOrders.length === 0 ? `<p class="text-xs text-slate-500">No marketplace orders yet.</p>` : allOrders.map(ord => {
-                        const st = ord.paymentStatus || 'confirmed';
-                        return `
-                          <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 text-xs space-y-1">
-                            <div class="flex flex-wrap items-center justify-between gap-2">
-                              <span class="font-bold text-slate-900 dark:text-white min-w-0 break-words">${escapeHtml(ord.productTitle)} (×${Number(ord.qty || 1)})</span>
-                              <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase shrink-0 ${st === 'confirmed' ? 'bg-emerald-500/15 text-emerald-600' : st === 'rejected' ? 'bg-red-500/15 text-red-500' : 'bg-amber-500/15 text-amber-600'}">${escapeHtml(st.replace('_', ' '))}</span>
-                            </div>
-                            <p class="text-[11px] text-slate-500 dark:text-slate-400 break-words">${escapeHtml(ord.vendorName)} · Buyer: ${escapeHtml(ord.customerName)} · ₦${Number(ord.total || 0).toLocaleString()}</p>
-                          </div>
-                        `;
-                      }).join('')}
-                    </div>
-                    ${marketDesks.length > 0 ? `
-                      <div class="mt-4 pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2">
-                        <p class="text-xs font-extrabold text-slate-800 dark:text-slate-200">Market Concierge Forms (${marketDesks.length})</p>
-                        ${marketDesks.map(sub => `
-                          <div class="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/60 text-[11px] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                            <div class="min-w-0 flex-1">
-                              <p class="font-bold text-slate-900 dark:text-white break-words">${escapeHtml(sub.studentName)} (${escapeHtml(sub.school)})</p>
-                              <p class="text-slate-500 break-words">${escapeHtml(sub.summary)}</p>
-                            </div>
-                            ${sub.status === 'pending_review' ? `
-                              <div class="flex gap-1.5 shrink-0 self-start sm:self-center">
-                                <button type="button" data-sub-act="confirmed" data-sub-id="${escapeHtml(sub.id)}" class="px-2.5 py-1 rounded bg-emerald-600 text-white font-bold cursor-pointer">✓</button>
-                                <button type="button" data-sub-act="rejected" data-sub-id="${escapeHtml(sub.id)}" class="px-2.5 py-1 rounded bg-red-600 text-white font-bold cursor-pointer">✕</button>
-                              </div>
-                            ` : `<span class="font-bold uppercase shrink-0 ${sub.status === 'confirmed' ? 'text-emerald-600' : 'text-red-500'}">${escapeHtml(sub.status)}</span>`}
-                          </div>
-                        `).join('')}
-                      </div>
-                    ` : ''}
-                  </div>
-                </div>
-              </div>
-            `}
+            ${renderAdminWorkspaceShell({
+              accent: 'orange',
+              menuTitle: 'Vendor Admin Menu',
+              items: vaMenuItems,
+              activeId: vendorAdminTab,
+              sectionTitle: vaMeta.title,
+              sectionSubtitle: vaMeta.sub,
+              headerActionHtml: vaActionBtn,
+              contentHtml: vaBodyHtml
+            })}
           `;
 
-          document.getElementById('va-tab-vendors')?.addEventListener('click', () => { vendorAdminTab = 'vendors'; renderDashboardByRole(user); });
-          document.getElementById('va-tab-market')?.addEventListener('click', () => { vendorAdminTab = 'market_withdrawals'; renderDashboardByRole(user); });
+          bindAdminWorkspaceShell(
+            (nextTab) => { vendorAdminTab = nextTab; renderDashboardByRole(user); },
+            () => { renderDashboardByRole(user); }
+          );
+          dashContent.querySelectorAll('[data-va-goto]').forEach(btn => {
+            btn.addEventListener('click', () => {
+              vendorAdminTab = btn.getAttribute('data-va-goto') || 'vendors';
+              adminMobileMenuOpen = false;
+              renderDashboardByRole(user);
+            });
+          });
           document.getElementById('va-gen-code-btn')?.addEventListener('click', () => {
             const cEl = document.getElementById('va-v-code');
             if (cEl) cEl.value = generateCode('VND');
@@ -7420,218 +7704,260 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
           const deskSubmissions = (state.serviceSubmissions || []).filter(s => ['sts', 'student-jobs', 'inquiry'].includes(s.serviceType));
           const pendingConfirmCount = pendingUnlocks.length + pendingBookings.length;
 
+          const pendingDeskCount = deskSubmissions.filter(s => s.status === 'pending_review').length;
+          const sctMenuItems = [
+            { id: 'scouts', label: 'Campus Scouts', count: scouts.length, icon: '<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>' },
+            { id: 'add_scout', label: 'Add Scout', icon: '<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>' },
+            { id: 'unlocks', label: 'Unlock Confirms', count: scoutUnlocks.length, alertCount: pendingUnlocks.length, icon: '<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 11V7a4 4 0 118 0m-4 8v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2z"/></svg>' },
+            { id: 'bookings', label: 'Fresher Bookings', count: requests.length, alertCount: pendingBookings.length, icon: '<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>' },
+            { id: 'submissions', label: 'Desk Forms', count: deskSubmissions.length, alertCount: pendingDeskCount, icon: '<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 8h10M7 12h4m1 8l-4-4H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-3l-4 4z"/></svg>' },
+          ];
+          if (!sctMenuItems.some(i => i.id === scoutAdminTab)) scoutAdminTab = 'scouts';
+
+          const sctMeta = {
+            scouts: { title: `Registered Campus Scouts (${scouts.length})`, sub: 'Manage Campus Scout profiles, visibility, login credentials, and wallet payouts.' },
+            add_scout: { title: 'Add Campus Scout & Generate Code', sub: 'Register a senior student Scout. UniNest adds +10% automatically to the student unlock fee.' },
+            unlocks: { title: `Direct Scout Unlock & Hire Confirmations (${scoutUnlocks.length})`, sub: 'Confirm fresher UBA transfer to unlock contact, release Scout base fee, and credit 10% to Admin.' },
+            bookings: { title: `Fresher Scout Bookings (${requests.length})`, sub: 'Confirm booking payments, assign Campus Scouts, and mark completed jobs.' },
+            submissions: { title: `STS, Student Jobs & Inquiry Submissions (${deskSubmissions.length})`, sub: 'Review incoming fresher STS, jobs, and inquiry desk submissions.' },
+          }[scoutAdminTab];
+
+          let sctBodyHtml = '';
+          if (scoutAdminTab === 'scouts') {
+            sctBodyHtml = scouts.length === 0 ? `
+              <div class="py-10 text-center space-y-3">
+                <p class="text-xs text-slate-500 dark:text-slate-400">No Campus Scouts registered yet.</p>
+                <button type="button" data-sct-goto="add_scout" class="px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold cursor-pointer">+ Add First Scout</button>
+              </div>
+            ` : `
+              <div class="divide-y divide-slate-200 dark:divide-slate-800 border-t border-slate-200 dark:border-slate-800">
+                ${scouts.map(s => {
+                  const pubFee = Number(s.unlockFee || 3300);
+                  const baseFee = Number(s.baseFee || Math.round(pubFee / 1.10));
+                  return `
+                    <div class="py-4 flex flex-col gap-3">
+                      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div class="flex items-start gap-3 min-w-0">
+                          ${renderAvatarBoxHtml(s.avatar, s.name, 'w-11 h-11 rounded-xl shrink-0 border border-slate-200 dark:border-slate-700', 'text-xs bg-sky-600')}
+                          <div class="min-w-0">
+                            <p class="text-sm font-extrabold text-slate-950 dark:text-white break-words">${escapeHtml(s.name)}</p>
+                            <p class="text-[11px] text-slate-500 dark:text-slate-400 break-words">${escapeHtml(s.location)} · Published: <strong class="font-mono tabular-nums text-sky-600 dark:text-sky-400">₦${pubFee.toLocaleString()}</strong> (Base: ₦${baseFee.toLocaleString()})</p>
+                            <p class="text-[11px] text-slate-500 dark:text-slate-400 break-words">Login: <strong class="text-slate-800 dark:text-slate-200 font-mono">${escapeHtml(s.loginName)}</strong> / <strong class="text-sky-600 dark:text-sky-400 font-mono">${escapeHtml(s.code)}</strong> · Earnings: <strong class="text-emerald-600 dark:text-emerald-400 font-mono tabular-nums">₦${Number(s.balance || 0).toLocaleString()}</strong></p>
+                          </div>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                          <button type="button" data-sct-edit="${escapeHtml(s.id)}" class="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 hover:border-sky-500 text-xs font-bold cursor-pointer">Edit</button>
+                          <button type="button" data-sct-toggle="${escapeHtml(s.id)}" class="px-3 py-1.5 rounded-lg border text-xs font-bold cursor-pointer ${s.active !== false ? 'border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300' : 'border-emerald-500 text-emerald-600'}">
+                            ${s.active !== false ? 'Hide' : 'Publish'}
+                          </button>
+                          <button type="button" data-sct-delete="${escapeHtml(s.id)}" class="px-3 py-1.5 rounded-lg bg-red-600/10 text-red-600 dark:text-red-400 border border-red-500/30 hover:bg-red-600 hover:text-white text-xs font-bold cursor-pointer transition">Delete</button>
+                        </div>
+                      </div>
+                      <form class="sct-update-bal-form flex flex-wrap items-center gap-2" data-scout-id="${escapeHtml(s.id)}">
+                        <input type="text" name="note" placeholder="Payout note (optional)" class="flex-1 min-w-[140px] sm:max-w-xs px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
+                        <input type="number" name="newBal" value="${Number(s.balance || 0)}" min="0" class="w-28 px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono tabular-nums font-bold text-slate-900 dark:text-white">
+                        <button type="submit" class="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer whitespace-nowrap">Update Balance</button>
+                      </form>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            `;
+          } else if (scoutAdminTab === 'add_scout') {
+            sctBodyHtml = `
+              <form id="scout-admin-create-form" class="max-w-xl space-y-3.5">
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Scout Full Name *</label>
+                  <input type="text" id="sct-a-name" required placeholder="e.g., Ebiere Johnson (Campus Scout)" class="w-full px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">University / Campus *</label>
+                    <input type="text" id="sct-a-uni" required placeholder="e.g., NDU / Amassoma" class="w-full px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
+                  </div>
+                  <div>
+                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Specialty *</label>
+                    <input type="text" id="sct-a-spec" required placeholder="Clearance &amp; Lodge Guide" class="w-full px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
+                  </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Phone / WhatsApp *</label>
+                    <input type="tel" id="sct-a-phone" required placeholder="+234 806 000 0000" class="w-full px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
+                  </div>
+                  <div>
+                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Scout Base Fee (₦) *</label>
+                    <input type="number" id="sct-a-fee" required value="3000" min="500" class="w-full px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono tabular-nums text-slate-900 dark:text-white">
+                  </div>
+                </div>
+                <div id="sct-a-fee-preview" class="p-3 rounded-lg bg-sky-500/10 border border-sky-500/25 text-xs font-semibold text-sky-700 dark:text-sky-300">
+                  Published Student Fee (+10%): <strong class="font-mono">₦3,300</strong> · Scout Gets: <strong class="font-mono">₦3,000</strong> · Admin 10%: <strong class="font-mono">₦300</strong>
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Short Bio *</label>
+                  <textarea id="sct-a-bio" rows="2" required placeholder="Clearance experience &amp; offices covered..." class="w-full px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white"></textarea>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <div>
+                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Opening (₦)</label>
+                    <input type="number" id="sct-a-bal" value="0" min="0" class="w-full px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono tabular-nums text-slate-900 dark:text-white">
+                  </div>
+                  <div>
+                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Login Name *</label>
+                    <input type="text" id="sct-a-login" required minlength="2" placeholder="ebiere" class="w-full px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
+                  </div>
+                  <div>
+                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Access Code * (4+ chars)</label>
+                    <input type="text" id="sct-a-code" required minlength="4" value="${generateCode('SCT')}" class="w-full px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono font-bold text-slate-900 dark:text-white">
+                  </div>
+                </div>
+                <button type="submit" class="w-full sm:w-auto py-2.5 px-6 rounded-lg bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs uppercase cursor-pointer">
+                  Create Campus Scout &amp; Publish →
+                </button>
+              </form>
+            `;
+          } else if (scoutAdminTab === 'unlocks') {
+            sctBodyHtml = scoutUnlocks.length === 0 ? `<p class="text-xs text-slate-500 py-4">No direct Scout unlock payments yet.</p>` : `
+              <div class="divide-y divide-slate-200 dark:divide-slate-800 border-t border-slate-200 dark:border-slate-800 max-h-[28rem] overflow-y-auto">
+                ${scoutUnlocks.map(p => {
+                  const st = p.status || 'confirmed';
+                  const { amt, partner, adm } = splitScoutRec(p);
+                  return `
+                    <div class="py-3.5 text-xs space-y-1.5 ${st === 'pending_confirmation' ? 'bg-amber-500/5 px-3 rounded-xl my-1' : ''}">
+                      <div class="flex flex-wrap items-center justify-between gap-2">
+                        <span class="font-extrabold text-slate-950 dark:text-white min-w-0 break-words">${escapeHtml(p.studentName)} → ${escapeHtml(p.scoutName)}</span>
+                        <span class="font-mono tabular-nums font-black text-sky-600 dark:text-sky-400 shrink-0">₦${amt.toLocaleString()}</span>
+                      </div>
+                      <p class="text-[11px] font-mono tabular-nums text-indigo-600 dark:text-indigo-400 break-words">Scout Payout: ₦${partner.toLocaleString()} + 10% Admin: ₦${adm.toLocaleString()}</p>
+                      <p class="text-[11px] text-slate-500 dark:text-slate-400 break-words">Ref: ${escapeHtml(p.paymentRef)} · ${escapeHtml(p.studentPhone || '')}</p>
+                      ${st === 'pending_confirmation' ? `
+                        <div class="flex flex-wrap gap-2 pt-1">
+                          <button type="button" data-sa-unlock-act="confirmed" data-unlock-id="${escapeHtml(p.id)}" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">Confirm &amp; Release Split ✓</button>
+                          <button type="button" data-sa-unlock-act="rejected" data-unlock-id="${escapeHtml(p.id)}" class="px-3.5 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-bold cursor-pointer">Reject ✕</button>
+                        </div>
+                      ` : `<span class="inline-block text-[11px] font-bold uppercase ${st === 'confirmed' ? 'text-emerald-600' : 'text-red-500'}">${st === 'confirmed' ? `Confirmed · Scout ₦${partner.toLocaleString()} / Admin ₦${adm.toLocaleString()}` : escapeHtml(st)}</span>`}
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            `;
+          } else if (scoutAdminTab === 'bookings') {
+            sctBodyHtml = requests.length === 0 ? `<p class="text-xs text-slate-500 py-4">No fresher Scout requests received yet.</p>` : `
+              <div class="divide-y divide-slate-200 dark:divide-slate-800 border-t border-slate-200 dark:border-slate-800 max-h-[28rem] overflow-y-auto">
+                ${requests.map(req => {
+                  const assigned = scouts.find(sc => sc.id === req.assignedScoutId);
+                  const isDone = req.status === 'completed';
+                  const isPendingPay = req.paymentStatus === 'pending_confirmation' || req.status === 'pending_confirmation';
+                  const isRejectedPay = req.paymentStatus === 'rejected' || req.status === 'rejected';
+                  const { amt, partner, adm } = splitScoutRec(req);
+                  return `
+                    <div class="py-4 space-y-2.5 ${isPendingPay ? 'bg-amber-500/5 px-3 rounded-xl my-1' : ''}">
+                      <div class="flex flex-wrap items-start justify-between gap-2">
+                        <div class="min-w-0">
+                          <p class="text-xs font-extrabold text-slate-950 dark:text-white break-words">${escapeHtml(req.fresherName)} · <span class="text-sky-600 dark:text-sky-400">${escapeHtml(req.university)}</span></p>
+                          <p class="text-[11px] text-slate-500 dark:text-slate-400 break-words">${escapeHtml(req.faculty)} · ${escapeHtml(req.phone)} · ${escapeHtml(req.preferredDate)}</p>
+                        </div>
+                        <span class="text-[11px] font-extrabold uppercase shrink-0 ${isDone ? 'text-emerald-600' : isRejectedPay ? 'text-red-500' : isPendingPay ? 'text-amber-600' : assigned ? 'text-sky-600' : 'text-amber-600'}">
+                          ${isDone ? 'Completed' : isRejectedPay ? 'Rejected' : isPendingPay ? 'Pending Admin Confirmation' : assigned ? `Assigned: ${escapeHtml(assigned.name.split(' ')[0])}` : 'Confirmed · Needs Assignment'}
+                        </span>
+                      </div>
+                      <p class="text-xs text-slate-700 dark:text-slate-300 break-words"><strong>Task:</strong> ${escapeHtml(req.task)}${req.notes ? ` — ${escapeHtml(req.notes)}` : ''}</p>
+                      <p class="text-[11px] font-mono tabular-nums text-emerald-600 dark:text-emerald-400 break-words">₦${amt.toLocaleString()} (Scout: ₦${partner.toLocaleString()} + 10% Admin: ₦${adm.toLocaleString()}) · Ref: ${escapeHtml(req.paymentRef)}</p>
+                      ${isPendingPay ? `
+                        <div class="flex flex-wrap gap-2 pt-1">
+                          <button type="button" data-sa-book-act="confirmed" data-book-id="${escapeHtml(req.id)}" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">${req.assignedScoutId ? 'Confirm &amp; Release Split ✓' : 'Confirm Payment ✓'}</button>
+                          <button type="button" data-sa-book-act="rejected" data-book-id="${escapeHtml(req.id)}" class="px-3.5 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-bold cursor-pointer">Reject ✕</button>
+                        </div>
+                      ` : (!isDone && !isRejectedPay) ? `
+                        <div class="flex flex-wrap items-center gap-2 pt-1">
+                          <select class="sct-assign-select px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white max-w-full" data-req-id="${escapeHtml(req.id)}">
+                            <option value="">Assign Scout...</option>
+                            ${scouts.map(sc => `<option value="${escapeHtml(sc.id)}" ${req.assignedScoutId === sc.id ? 'selected' : ''}>${escapeHtml(sc.name)} (${escapeHtml(sc.location)})</option>`).join('')}
+                          </select>
+                          <button type="button" data-sct-complete="${escapeHtml(req.id)}" class="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">Mark Completed</button>
+                        </div>
+                      ` : ''}
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            `;
+          } else {
+            sctBodyHtml = deskSubmissions.length === 0 ? `<p class="text-xs text-slate-500 py-4">No STS, jobs, or inquiry forms submitted yet.</p>` : `
+              <div class="divide-y divide-slate-200 dark:divide-slate-800 border-t border-slate-200 dark:border-slate-800 max-h-[28rem] overflow-y-auto">
+                ${deskSubmissions.map(sub => `
+                  <div class="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
+                    <div class="min-w-0 flex-1">
+                      <p class="font-extrabold text-slate-950 dark:text-white break-words">[${escapeHtml(String(sub.serviceType || '').toUpperCase())}] ${escapeHtml(sub.studentName)} · ${escapeHtml(sub.school)}</p>
+                      <p class="text-[11px] text-slate-500 dark:text-slate-400 break-words">${escapeHtml(sub.phone)} · ${escapeHtml(sub.summary)}</p>
+                    </div>
+                    ${sub.status === 'pending_review' ? `
+                      <div class="flex gap-1.5 shrink-0 self-start sm:self-center">
+                        <button type="button" data-sub-act="confirmed" data-sub-id="${escapeHtml(sub.id)}" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold cursor-pointer">Review ✓</button>
+                        <button type="button" data-sub-act="rejected" data-sub-id="${escapeHtml(sub.id)}" class="px-3 py-1.5 rounded-lg bg-red-600 text-white text-xs font-bold cursor-pointer">✕</button>
+                      </div>
+                    ` : `<span class="text-[11px] font-bold uppercase shrink-0 ${sub.status === 'confirmed' ? 'text-emerald-600' : 'text-red-500'}">${escapeHtml(sub.status)}</span>`}
+                  </div>
+                `).join('')}
+              </div>
+            `;
+          }
+
+          const sctActionBtn = scoutAdminTab === 'scouts'
+            ? `<button type="button" data-sct-goto="add_scout" class="px-3.5 py-2 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold whitespace-nowrap cursor-pointer">+ Add Scout</button>`
+            : (scoutAdminTab === 'add_scout'
+              ? `<button type="button" data-sct-goto="scouts" class="px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 whitespace-nowrap cursor-pointer">← All Scouts</button>`
+              : '');
+
           dashContent.innerHTML = `
             <div class="grid grid-cols-2 lg:grid-cols-5 gap-4">
-              <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border ${pendingConfirmCount > 0 ? 'border-amber-400 bg-amber-500/5' : 'border-slate-200 dark:border-slate-800'}">
+              <div class="p-4 rounded-xl bg-white dark:bg-slate-900 border ${pendingConfirmCount > 0 ? 'border-amber-400 bg-amber-500/5' : 'border-slate-200 dark:border-slate-800'}">
                 <span class="text-xs text-slate-500 dark:text-slate-400">Pending Payment Confirms</span>
                 <p class="font-mono tabular-nums text-2xl font-black text-amber-600 dark:text-amber-400 mt-1">${pendingConfirmCount}</p>
               </div>
-              <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+              <div class="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
                 <span class="text-xs text-slate-500 dark:text-slate-400">Scouts 10% Admin Balance</span>
                 <p class="font-mono tabular-nums text-2xl font-black text-indigo-600 dark:text-indigo-400 mt-1">₦${scoutAdminBal.toLocaleString()}</p>
                 ${pendingAdmin10 > 0 ? `<span class="block text-[10px] font-bold text-amber-600 dark:text-amber-400 mt-0.5">+₦${pendingAdmin10.toLocaleString()} pending release</span>` : `<span class="block text-[10px] text-slate-400 mt-0.5">Released 10% fees</span>`}
               </div>
-              <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+              <div class="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
                 <span class="text-xs text-slate-500 dark:text-slate-400">Active Campus Scouts</span>
                 <p class="font-mono tabular-nums text-2xl font-black text-slate-950 dark:text-white mt-1">${scouts.length}</p>
               </div>
-              <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+              <div class="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
                 <span class="text-xs text-slate-500 dark:text-slate-400">Scout Earnings Pool</span>
                 <p class="font-mono tabular-nums text-2xl font-black text-emerald-600 dark:text-emerald-400 mt-1">₦${totalEarnings.toLocaleString()}</p>
                 ${pendingScoutEscrow > 0 ? `<span class="block text-[10px] font-bold text-amber-600 dark:text-amber-400 mt-0.5">+₦${pendingScoutEscrow.toLocaleString()} awaiting release</span>` : ``}
               </div>
-              <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+              <div class="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
                 <span class="text-xs text-slate-500 dark:text-slate-400">Fresher Scout Bookings</span>
                 <p class="font-mono tabular-nums text-2xl font-black text-sky-600 dark:text-sky-400 mt-1">${requests.length}</p>
               </div>
             </div>
 
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-              <div class="lg:col-span-5 space-y-6">
-                <div class="rounded-2xl bg-white dark:bg-slate-900 border ${pendingUnlocks.length > 0 ? 'border-amber-400' : 'border-slate-200 dark:border-slate-800'} p-6">
-                  <h2 class="text-base font-black text-slate-950 dark:text-white">Direct Scout Unlock &amp; Hire Confirmations (${scoutUnlocks.length})</h2>
-                  <p class="text-xs text-slate-500 dark:text-slate-400 mt-1 mb-3">Confirm fresher UBA transfer to unlock contact, release base fee to the hired Scout, and credit 10% to Admin.</p>
-                  <div class="space-y-2.5 max-h-64 overflow-y-auto pr-1">
-                    ${scoutUnlocks.length === 0 ? `<p class="text-xs text-slate-500">No direct Scout unlock payments yet.</p>` : scoutUnlocks.map(p => {
-                      const st = p.status || 'confirmed';
-                      const { amt, partner, adm } = splitScoutRec(p);
-                      return `
-                        <div class="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 text-xs space-y-1.5">
-                          <div class="flex flex-wrap items-center justify-between gap-2">
-                            <span class="font-extrabold text-slate-950 dark:text-white min-w-0 break-words">${escapeHtml(p.studentName)} → ${escapeHtml(p.scoutName)}</span>
-                            <span class="font-mono font-black text-sky-600 dark:text-sky-400 shrink-0">₦${amt.toLocaleString()}</span>
-                          </div>
-                          <p class="text-[11px] font-mono text-indigo-600 dark:text-indigo-400 break-words">Scout Payout: ₦${partner.toLocaleString()} + 10% Admin: ₦${adm.toLocaleString()}</p>
-                          <p class="text-[11px] text-slate-500 dark:text-slate-400 break-words">Ref: ${escapeHtml(p.paymentRef)} · ${escapeHtml(p.studentPhone || '')}</p>
-                          ${st === 'pending_confirmation' ? `
-                            <div class="flex flex-wrap gap-2 pt-1">
-                              <button type="button" data-sa-unlock-act="confirmed" data-unlock-id="${escapeHtml(p.id)}" class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold cursor-pointer">Confirm &amp; Release Split ✓</button>
-                              <button type="button" data-sa-unlock-act="rejected" data-unlock-id="${escapeHtml(p.id)}" class="px-3 py-1 rounded-lg bg-red-600 hover:bg-red-700 text-white text-[11px] font-bold cursor-pointer">Reject ✕</button>
-                            </div>
-                          ` : `<span class="inline-block text-[10px] font-bold uppercase ${st === 'confirmed' ? 'text-emerald-600' : 'text-red-500'}">${st === 'confirmed' ? `Confirmed · Scout ₦${partner.toLocaleString()} / Admin ₦${adm.toLocaleString()}` : escapeHtml(st)}</span>`}
-                        </div>
-                      `;
-                    }).join('')}
-                  </div>
-                </div>
-
-                <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6">
-                  <h2 class="text-base font-black text-slate-950 dark:text-white">Add Campus Scout &amp; Generate Code</h2>
-                  <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Register a verified senior student Scout. UniNest adds +10% automatically to the published student unlock fee.</p>
-                  <form id="scout-admin-create-form" class="mt-4 space-y-3">
-                    <div>
-                      <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Scout Full Name *</label>
-                      <input type="text" id="sct-a-name" required placeholder="e.g., Ebiere Johnson (Campus Scout)" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
-                    </div>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <div>
-                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">University / Campus *</label>
-                        <input type="text" id="sct-a-uni" required placeholder="e.g., NDU / Amassoma" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
-                      </div>
-                      <div>
-                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Specialty *</label>
-                        <input type="text" id="sct-a-spec" required placeholder="Clearance & Lodge Guide" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
-                      </div>
-                    </div>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <div>
-                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Phone / WhatsApp *</label>
-                        <input type="tel" id="sct-a-phone" required placeholder="+234 806 000 0000" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
-                      </div>
-                      <div>
-                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Scout Base Fee (₦) *</label>
-                        <input type="number" id="sct-a-fee" required value="3000" min="500" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono text-slate-900 dark:text-white">
-                      </div>
-                    </div>
-                    <div id="sct-a-fee-preview" class="p-2.5 rounded-lg bg-sky-500/10 border border-sky-500/25 text-[11px] font-semibold text-sky-700 dark:text-sky-300">
-                      Published Student Fee (+10%): <strong class="font-mono">₦3,300</strong> · Scout Gets: <strong class="font-mono">₦3,000</strong> · Admin 10%: <strong class="font-mono">₦300</strong>
-                    </div>
-                    <div>
-                      <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Short Bio *</label>
-                      <textarea id="sct-a-bio" rows="2" required placeholder="Clearance experience &amp; offices covered..." class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white"></textarea>
-                    </div>
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                      <div>
-                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Opening (₦)</label>
-                        <input type="number" id="sct-a-bal" value="0" min="0" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono text-slate-900 dark:text-white">
-                      </div>
-                      <div>
-                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Login Name *</label>
-                        <input type="text" id="sct-a-login" required minlength="2" placeholder="ebiere" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
-                      </div>
-                      <div>
-                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Access Code * (4+ chars)</label>
-                        <input type="text" id="sct-a-code" required minlength="4" value="${generateCode('SCT')}" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono font-bold text-slate-900 dark:text-white">
-                      </div>
-                    </div>
-                    <button type="submit" class="w-full py-2.5 px-4 rounded-lg bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs uppercase cursor-pointer">
-                      Create Campus Scout &amp; Publish →
-                    </button>
-                  </form>
-                </div>
-              </div>
-
-              <div class="lg:col-span-7 space-y-6">
-                <div class="rounded-2xl bg-white dark:bg-slate-900 border ${pendingBookings.length > 0 ? 'border-amber-400' : 'border-slate-200 dark:border-slate-800'} p-6">
-                  <h2 class="text-base font-black text-slate-950 dark:text-white mb-4">Fresher Scout Bookings (${requests.length})</h2>
-                  <div class="space-y-3 max-h-80 overflow-y-auto pr-1">
-                    ${requests.length === 0 ? `<p class="text-xs text-slate-500">No fresher Scout requests received yet.</p>` : requests.map(req => {
-                      const assigned = scouts.find(sc => sc.id === req.assignedScoutId);
-                      const isDone = req.status === 'completed';
-                      const isPendingPay = req.paymentStatus === 'pending_confirmation' || req.status === 'pending_confirmation';
-                      const isRejectedPay = req.paymentStatus === 'rejected' || req.status === 'rejected';
-                      const { amt, partner, adm } = splitScoutRec(req);
-                      return `
-                        <div class="p-4 rounded-xl border ${isPendingPay ? 'border-amber-400 bg-amber-500/5' : 'border-slate-200 dark:border-slate-800'} space-y-2.5">
-                          <div class="flex flex-wrap items-start justify-between gap-2">
-                            <div class="min-w-0">
-                              <p class="text-xs font-extrabold text-slate-950 dark:text-white break-words">${escapeHtml(req.fresherName)} · <span class="text-sky-600 dark:text-sky-400">${escapeHtml(req.university)}</span></p>
-                              <p class="text-[11px] text-slate-500 dark:text-slate-400 break-words">${escapeHtml(req.faculty)} · ${escapeHtml(req.phone)} · ${escapeHtml(req.preferredDate)}</p>
-                            </div>
-                            <span class="px-2 py-0.5 rounded text-[10px] font-extrabold uppercase shrink-0 ${isDone ? 'bg-emerald-500/15 text-emerald-600' : isRejectedPay ? 'bg-red-500/15 text-red-500' : isPendingPay ? 'bg-amber-500/15 text-amber-600' : assigned ? 'bg-sky-500/15 text-sky-600' : 'bg-amber-500/15 text-amber-600'}">
-                              ${isDone ? 'Completed' : isRejectedPay ? 'Rejected' : isPendingPay ? 'Pending Admin Confirmation' : assigned ? `Assigned: ${escapeHtml(assigned.name.split(' ')[0])}` : 'Confirmed · Needs Assignment'}
-                            </span>
-                          </div>
-                          <p class="text-xs text-slate-700 dark:text-slate-300 break-words"><strong>Task:</strong> ${escapeHtml(req.task)}${req.notes ? ` — ${escapeHtml(req.notes)}` : ''}</p>
-                          <p class="text-[11px] font-mono text-emerald-600 dark:text-emerald-400 break-words">₦${amt.toLocaleString()} (Scout: ₦${partner.toLocaleString()} + 10% Admin: ₦${adm.toLocaleString()}) · Ref: ${escapeHtml(req.paymentRef)}</p>
-                          ${isPendingPay ? `
-                            <div class="flex flex-wrap gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-                              <button type="button" data-sa-book-act="confirmed" data-book-id="${escapeHtml(req.id)}" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold cursor-pointer">${req.assignedScoutId ? 'Confirm &amp; Release Split ✓' : 'Confirm Payment ✓'}</button>
-                              <button type="button" data-sa-book-act="rejected" data-book-id="${escapeHtml(req.id)}" class="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-[11px] font-bold cursor-pointer">Reject ✕</button>
-                            </div>
-                          ` : (!isDone && !isRejectedPay) ? `
-                            <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-                              <select class="sct-assign-select px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-[11px] text-slate-900 dark:text-white max-w-full" data-req-id="${escapeHtml(req.id)}">
-                                <option value="">Assign Scout...</option>
-                                ${scouts.map(sc => `<option value="${escapeHtml(sc.id)}" ${req.assignedScoutId === sc.id ? 'selected' : ''}>${escapeHtml(sc.name)} (${escapeHtml(sc.location)})</option>`).join('')}
-                              </select>
-                              <button type="button" data-sct-complete="${escapeHtml(req.id)}" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold cursor-pointer">Mark Completed</button>
-                            </div>
-                          ` : ''}
-                        </div>
-                      `;
-                    }).join('')}
-                  </div>
-                </div>
-
-                <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6">
-                  <h2 class="text-base font-black text-slate-950 dark:text-white mb-4">Registered Campus Scouts &amp; Earnings Updater</h2>
-                  <div class="space-y-3">
-                    ${scouts.map(s => {
-                      const pubFee = Number(s.unlockFee || 3300);
-                      const baseFee = Number(s.baseFee || Math.round(pubFee / 1.10));
-                      return `
-                      <div class="p-4 rounded-xl border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                        <div class="flex items-start gap-3 min-w-0">
-                          ${renderAvatarBoxHtml(s.avatar, s.name, 'w-11 h-11 rounded-xl shrink-0 border border-slate-200 dark:border-slate-700', 'text-xs bg-sky-600')}
-                          <div class="min-w-0">
-                            <p class="text-sm font-extrabold text-slate-950 dark:text-white break-words">${escapeHtml(s.name)}</p>
-                            <p class="text-[11px] text-slate-500 dark:text-slate-400 break-words">${escapeHtml(s.location)} · Published: <strong class="font-mono text-sky-600 dark:text-sky-400">₦${pubFee.toLocaleString()}</strong> (Base: ₦${baseFee.toLocaleString()})</p>
-                            <p class="text-[11px] text-slate-500 dark:text-slate-400 break-words">Login: <strong class="text-slate-800 dark:text-slate-200 font-mono">${escapeHtml(s.loginName)}</strong> / <strong class="text-sky-600 dark:text-sky-400 font-mono">${escapeHtml(s.code)}</strong> · Earnings: <strong class="text-emerald-600 dark:text-emerald-400 font-mono">₦${Number(s.balance || 0).toLocaleString()}</strong></p>
-                          </div>
-                        </div>
-                        <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-                          <button type="button" data-sct-edit="${escapeHtml(s.id)}" class="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 hover:border-sky-500 text-[11px] font-bold cursor-pointer shrink-0">Edit</button>
-                          <button type="button" data-sct-toggle="${escapeHtml(s.id)}" class="px-2.5 py-1.5 rounded-lg border text-[11px] font-bold cursor-pointer shrink-0 ${s.active !== false ? 'border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300' : 'border-emerald-500 text-emerald-600'}">
-                            ${s.active !== false ? 'Hide' : 'Publish'}
-                          </button>
-                          <button type="button" data-sct-delete="${escapeHtml(s.id)}" class="px-2.5 py-1.5 rounded-lg bg-red-600/10 text-red-600 dark:text-red-400 border border-red-500/30 hover:bg-red-600 hover:text-white text-[11px] font-bold cursor-pointer shrink-0 transition">Delete</button>
-                          <form class="sct-update-bal-form flex flex-wrap items-center gap-2 flex-1 sm:flex-initial" data-scout-id="${escapeHtml(s.id)}">
-                            <input type="text" name="note" placeholder="Payout note (optional)" class="flex-1 min-w-[130px] sm:w-32 px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-[11px] text-slate-900 dark:text-white">
-                            <input type="number" name="newBal" value="${Number(s.balance || 0)}" min="0" class="w-24 px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono font-bold text-slate-900 dark:text-white">
-                            <button type="submit" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer whitespace-nowrap">Update</button>
-                          </form>
-                        </div>
-                      </div>
-                    `;
-                    }).join('')}
-                  </div>
-                </div>
-
-                <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6">
-                  <h2 class="text-base font-black text-slate-950 dark:text-white mb-3">STS, Student Jobs &amp; Inquiry Submissions (${deskSubmissions.length})</h2>
-                  ${deskSubmissions.length === 0 ? `<p class="text-xs text-slate-500">No STS, jobs, or inquiry forms submitted yet.</p>` : `
-                    <div class="space-y-2.5 max-h-60 overflow-y-auto pr-1">
-                      ${deskSubmissions.map(sub => `
-                        <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
-                          <div class="min-w-0 flex-1">
-                            <p class="font-extrabold text-slate-950 dark:text-white break-words">[${escapeHtml(String(sub.serviceType || '').toUpperCase())}] ${escapeHtml(sub.studentName)} · ${escapeHtml(sub.school)}</p>
-                            <p class="text-[11px] text-slate-500 dark:text-slate-400 break-words">${escapeHtml(sub.phone)} · ${escapeHtml(sub.summary)}</p>
-                          </div>
-                          ${sub.status === 'pending_review' ? `
-                            <div class="flex gap-1.5 shrink-0 self-start sm:self-center">
-                              <button type="button" data-sub-act="confirmed" data-sub-id="${escapeHtml(sub.id)}" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-bold cursor-pointer">Review ✓</button>
-                              <button type="button" data-sub-act="rejected" data-sub-id="${escapeHtml(sub.id)}" class="px-2.5 py-1 rounded-lg bg-red-600 text-white text-[11px] font-bold cursor-pointer">✕</button>
-                            </div>
-                          ` : `<span class="text-[10px] font-bold uppercase shrink-0 ${sub.status === 'confirmed' ? 'text-emerald-600' : 'text-red-500'}">${escapeHtml(sub.status)}</span>`}
-                        </div>
-                      `).join('')}
-                    </div>
-                  `}
-                </div>
-              </div>
-            </div>
+            ${renderAdminWorkspaceShell({
+              accent: 'sky',
+              menuTitle: 'Scouts Admin Menu',
+              items: sctMenuItems,
+              activeId: scoutAdminTab,
+              sectionTitle: sctMeta.title,
+              sectionSubtitle: sctMeta.sub,
+              headerActionHtml: sctActionBtn,
+              contentHtml: sctBodyHtml
+            })}
           `;
+
+          bindAdminWorkspaceShell(
+            (nextTab) => { scoutAdminTab = nextTab; renderDashboardByRole(user); },
+            () => { renderDashboardByRole(user); }
+          );
+          dashContent.querySelectorAll('[data-sct-goto]').forEach(btn => {
+            btn.addEventListener('click', () => {
+              scoutAdminTab = btn.getAttribute('data-sct-goto') || 'scouts';
+              adminMobileMenuOpen = false;
+              renderDashboardByRole(user);
+            });
+          });
 
           dashContent.querySelectorAll('[data-sa-unlock-act]').forEach(btn => {
             btn.addEventListener('click', async () => {
@@ -8136,180 +8462,219 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
           const helperAccounts = (state.accounts || []).filter(a => a.role === 'project_helper');
           const totalHelperBalances = helperAccounts.reduce((s, a) => s + Number(a.balance || 0), 0);
           const projectDesks = (state.serviceSubmissions || []).filter(s => s.serviceType === 'project-work');
+          const pendingHelperDesk = projectDesks.filter(s => s.status === 'pending_review').length;
+          const phaMenuItems = [
+            { id: 'helpers', label: 'Posted Helpers', count: state.projectHelpers.length, icon: '<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>' },
+            { id: 'add_helper', label: 'Post Helper', icon: '<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>' },
+            { id: 'unlocks', label: 'Unlock Payments', count: payments.length, alertCount: pendingHelperUnlocks.length, icon: '<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 11V7a4 4 0 118 0m-4 8v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2z"/></svg>' },
+            { id: 'submissions', label: 'Work Desk', count: projectDesks.length, alertCount: pendingHelperDesk, icon: '<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>' },
+          ];
+          if (!phaMenuItems.some(i => i.id === helperAdminTab)) helperAdminTab = 'helpers';
+
+          const phaMeta = {
+            helpers: { title: `Posted Project Helpers (${state.projectHelpers.length})`, sub: 'Edit academic profiles, manage visibility, review wallet balances, or remove helpers.' },
+            add_helper: { title: 'Post Project Helper & Create Code', sub: 'Posted helpers appear on the Projects page. UniNest adds +10% automatically to the student fee.' },
+            unlocks: { title: `Contact Unlock Payments (${payments.length})`, sub: 'Confirm student UBA transfer to unlock private helper contact, release helper share, and credit 10% to Admin.' },
+            submissions: { title: `Project Work Desk Submissions (${projectDesks.length})`, sub: 'Review incoming student academic project desk requests.' },
+          }[helperAdminTab];
+
+          let phaBodyHtml = '';
+          if (helperAdminTab === 'helpers') {
+            phaBodyHtml = state.projectHelpers.length === 0 ? `
+              <div class="py-10 text-center space-y-3">
+                <p class="text-xs text-slate-500 dark:text-slate-400">No project helpers posted yet.</p>
+                <button type="button" data-pha-goto="add_helper" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">+ Post First Helper</button>
+              </div>
+            ` : `
+              <div class="divide-y divide-slate-200 dark:divide-slate-800 border-t border-slate-200 dark:border-slate-800">
+                ${state.projectHelpers.map(h => {
+                  const acc = state.accounts.find(a => a.helperId === h.id);
+                  const pubFee = Number(h.unlockFee || 5500);
+                  const baseFee = Number(h.baseFee || Math.round(pubFee / 1.10));
+                  return `
+                    <div class="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div class="flex items-start gap-3 min-w-0 flex-1">
+                        ${renderAvatarBoxHtml(h.photo, h.name, 'w-12 h-12 rounded-xl shrink-0 border border-slate-200 dark:border-slate-700', 'text-xs bg-emerald-600')}
+                        <div class="min-w-0">
+                          <p class="text-xs font-extrabold text-slate-900 dark:text-white break-words">${escapeHtml(h.name)}</p>
+                          <p class="text-[11px] text-slate-500 dark:text-slate-400 break-words">${escapeHtml(h.campus)} · Published <span class="font-mono tabular-nums">₦${pubFee.toLocaleString()}</span> (Base ₦${baseFee.toLocaleString()}) · ${(h.reviews || []).length} reviews</p>
+                          ${acc ? `<p class="text-[11px] font-mono tabular-nums text-emerald-600 dark:text-emerald-400 font-bold break-words">Login: ${escapeHtml(acc.loginName)} / ${escapeHtml(acc.code)} · Wallet: ₦${Number(acc.balance || 0).toLocaleString()}</p>` : ''}
+                        </div>
+                      </div>
+                      <div class="flex flex-wrap items-center gap-1.5 shrink-0 self-start sm:self-center">
+                        <button type="button" data-pha-edit="${escapeHtml(h.id)}" class="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 hover:border-emerald-500 text-xs font-bold cursor-pointer">Edit</button>
+                        <button type="button" data-pha-toggle="${escapeHtml(h.id)}" class="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${h.active !== false ? 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200' : 'bg-emerald-600 text-white'}">
+                          ${h.active !== false ? 'Hide' : 'Publish'}
+                        </button>
+                        <button type="button" data-pha-delete="${escapeHtml(h.id)}" class="px-3 py-1.5 rounded-lg bg-red-600/10 text-red-600 dark:text-red-400 border border-red-500/30 hover:bg-red-600 hover:text-white text-xs font-bold cursor-pointer transition">Delete</button>
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            `;
+          } else if (helperAdminTab === 'add_helper') {
+            phaBodyHtml = `
+              <form id="pha-add-form" class="max-w-xl space-y-3.5">
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Helper Full Name &amp; Degree *</label>
+                  <input type="text" id="pha-name" required placeholder="e.g., Dr. Grace Nwosu" class="w-full px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Campus / Location *</label>
+                    <input type="text" id="pha-campus" required placeholder="e.g., NDU / Amassoma" class="w-full px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
+                  </div>
+                  <div>
+                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Helper Base Fee (₦) *</label>
+                    <input type="number" id="pha-fee" required value="5000" min="500" class="w-full px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono tabular-nums text-slate-900 dark:text-white">
+                  </div>
+                </div>
+                <div id="pha-fee-preview" class="p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/25 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                  Published Student Fee (+10%): <strong class="font-mono">₦5,500</strong> · Helper Gets: <strong class="font-mono">₦5,000</strong> · Admin 10%: <strong class="font-mono">₦500</strong>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Phone / WhatsApp *</label>
+                    <input type="tel" id="pha-phone" required placeholder="+234 803 123 4567" class="w-full px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
+                  </div>
+                  <div>
+                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Helper Email *</label>
+                    <input type="email" id="pha-email" required placeholder="grace@uninestnigeria.com" class="w-full px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
+                  </div>
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Upload Helper Portrait (Optional)</label>
+                  <label for="pha-photo-file" class="block w-full px-3 py-2.5 rounded-lg border border-dashed border-slate-300 dark:border-slate-700 hover:border-emerald-500 bg-slate-50 dark:bg-slate-800/60 text-xs font-bold text-center text-slate-700 dark:text-slate-200 cursor-pointer truncate">
+                    <span id="pha-photo-label">Upload Helper Photo (JPG, PNG, WebP)</span>
+                  </label>
+                  <input type="file" id="pha-photo-file" accept="image/*" class="hidden">
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Specialty / Subjects *</label>
+                  <input type="text" id="pha-spec" required placeholder="e.g., SPSS Data Analysis &amp; Chapters 1-5" class="w-full px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Short Bio *</label>
+                  <textarea id="pha-bio" rows="2" required placeholder="Experience and departments covered..." class="w-full px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white"></textarea>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Login Name *</label>
+                    <input type="text" id="pha-login" required minlength="2" placeholder="grace" class="w-full px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
+                  </div>
+                  <div>
+                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Access Code * (4+ chars)</label>
+                    <input type="text" id="pha-code" required minlength="4" value="${generateCode('PRJ')}" class="w-full px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono font-bold text-slate-900 dark:text-white">
+                  </div>
+                </div>
+                <button type="submit" class="w-full sm:w-auto py-2.5 px-6 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs uppercase cursor-pointer">
+                  Post Helper to Projects Platform →
+                </button>
+              </form>
+            `;
+          } else if (helperAdminTab === 'unlocks') {
+            phaBodyHtml = payments.length === 0 ? `<p class="text-xs text-slate-500 dark:text-slate-400 py-4">No contact unlock payments recorded yet.</p>` : `
+              <div class="divide-y divide-slate-200 dark:divide-slate-800 border-t border-slate-200 dark:border-slate-800 max-h-[28rem] overflow-y-auto">
+                ${payments.map(p => {
+                  const st = p.status || 'confirmed';
+                  const { amt, partner, adm } = splitHelperRec(p);
+                  return `
+                    <div class="py-3.5 space-y-2 text-xs ${st === 'pending_confirmation' ? 'bg-amber-500/5 px-3 rounded-xl my-1' : ''}">
+                      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div class="min-w-0 flex-1">
+                          <p class="font-extrabold text-slate-900 dark:text-white break-words">${escapeHtml(p.studentName)} → ${escapeHtml(p.helperName)}</p>
+                          <p class="text-[11px] font-mono tabular-nums text-indigo-600 dark:text-indigo-400 break-words">Helper Share: ₦${partner.toLocaleString()} + 10% Admin: ₦${adm.toLocaleString()}</p>
+                          <p class="text-[11px] text-slate-500 dark:text-slate-400 break-words">Ref: ${escapeHtml(p.paymentRef)} · ${escapeHtml(p.studentPhone || '')} · ${escapeHtml(p.createdAt)}</p>
+                        </div>
+                        <div class="text-left sm:text-right shrink-0">
+                          <span class="font-mono tabular-nums font-black text-emerald-600 dark:text-emerald-400 block">₦${amt.toLocaleString()}</span>
+                          <span class="text-[11px] font-bold uppercase ${st === 'confirmed' ? 'text-emerald-600' : st === 'rejected' ? 'text-red-500' : 'text-amber-600'}">${escapeHtml(st.replace('_', ' '))}</span>
+                        </div>
+                      </div>
+                      ${st === 'pending_confirmation' ? `
+                        <div class="flex flex-wrap gap-2 pt-1">
+                          <button type="button" data-pha-unlock-act="confirmed" data-unlock-id="${escapeHtml(p.id)}" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">Confirm &amp; Release Split ✓</button>
+                          <button type="button" data-pha-unlock-act="rejected" data-unlock-id="${escapeHtml(p.id)}" class="px-3.5 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-bold cursor-pointer">Reject ✕</button>
+                        </div>
+                      ` : ''}
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            `;
+          } else {
+            phaBodyHtml = projectDesks.length === 0 ? `<p class="text-xs text-slate-500 py-4">No project work desk requests received yet.</p>` : `
+              <div class="divide-y divide-slate-200 dark:divide-slate-800 border-t border-slate-200 dark:border-slate-800 max-h-[28rem] overflow-y-auto">
+                ${projectDesks.map(sub => `
+                  <div class="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
+                    <div class="min-w-0 flex-1">
+                      <p class="font-extrabold text-slate-950 dark:text-white break-words">${escapeHtml(sub.studentName)} · ${escapeHtml(sub.school)}</p>
+                      <p class="text-[11px] text-slate-500 dark:text-slate-400 break-words">${escapeHtml(sub.phone)} · ${escapeHtml(sub.summary)}</p>
+                    </div>
+                    ${sub.status === 'pending_review' ? `
+                      <div class="flex gap-1.5 shrink-0 self-start sm:self-center">
+                        <button type="button" data-sub-act="confirmed" data-sub-id="${escapeHtml(sub.id)}" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold cursor-pointer">Review ✓</button>
+                        <button type="button" data-sub-act="rejected" data-sub-id="${escapeHtml(sub.id)}" class="px-3 py-1.5 rounded-lg bg-red-600 text-white text-xs font-bold cursor-pointer">✕</button>
+                      </div>
+                    ` : `<span class="text-[11px] font-bold uppercase shrink-0 ${sub.status === 'confirmed' ? 'text-emerald-600' : 'text-red-500'}">${escapeHtml(sub.status)}</span>`}
+                  </div>
+                `).join('')}
+              </div>
+            `;
+          }
+
+          const phaActionBtn = helperAdminTab === 'helpers'
+            ? `<button type="button" data-pha-goto="add_helper" class="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold whitespace-nowrap cursor-pointer">+ Post Helper</button>`
+            : (helperAdminTab === 'add_helper'
+              ? `<button type="button" data-pha-goto="helpers" class="px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 whitespace-nowrap cursor-pointer">← All Helpers</button>`
+              : '');
+
           dashContent.innerHTML = `
             <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-              <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border ${pendingHelperUnlocks.length > 0 ? 'border-amber-400 bg-amber-500/5' : 'border-slate-200 dark:border-slate-800'}">
+              <div class="p-4 rounded-xl bg-white dark:bg-slate-900 border ${pendingHelperUnlocks.length > 0 ? 'border-amber-400 bg-amber-500/5' : 'border-slate-200 dark:border-slate-800'}">
                 <span class="text-xs text-slate-500 dark:text-slate-400">Pending Helper Unlocks</span>
                 <p class="font-mono tabular-nums text-2xl font-black text-amber-600 dark:text-amber-400 mt-1">${pendingHelperUnlocks.length}</p>
               </div>
-              <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+              <div class="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
                 <span class="text-xs text-slate-500 dark:text-slate-400">Helpers 10% Admin Balance</span>
                 <p class="font-mono tabular-nums text-2xl font-black text-indigo-600 dark:text-indigo-400 mt-1">₦${helperAdminBal.toLocaleString()}</p>
                 ${pendingAdmin10 > 0 ? `<span class="block text-[10px] font-bold text-amber-600 dark:text-amber-400 mt-0.5">+₦${pendingAdmin10.toLocaleString()} pending release</span>` : `<span class="block text-[10px] text-slate-400 mt-0.5">Released 10% fees</span>`}
               </div>
-              <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+              <div class="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
                 <span class="text-xs text-slate-500 dark:text-slate-400">Combined Helper Balances</span>
                 <p class="font-mono tabular-nums text-2xl font-black text-emerald-600 dark:text-emerald-400 mt-1">₦${totalHelperBalances.toLocaleString()}</p>
                 ${pendingHelperEscrow > 0 ? `<span class="block text-[10px] font-bold text-amber-600 dark:text-amber-400 mt-0.5">+₦${pendingHelperEscrow.toLocaleString()} awaiting release</span>` : ``}
               </div>
-              <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+              <div class="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
                 <span class="text-xs text-slate-500 dark:text-slate-400">Posted Project Helpers</span>
                 <p class="font-mono tabular-nums text-2xl font-black text-slate-950 dark:text-white mt-1">${state.projectHelpers.length}</p>
               </div>
             </div>
 
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-              <div class="lg:col-span-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6">
-                <h2 class="text-base font-black text-slate-950 dark:text-white">Post Project Helper &amp; Create Code</h2>
-                <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Posted helpers appear on the Projects page. UniNest adds +10% automatically to the published student unlock fee.</p>
-                <form id="pha-add-form" class="mt-4 space-y-3">
-                  <div>
-                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Helper Full Name &amp; Degree *</label>
-                    <input type="text" id="pha-name" required placeholder="e.g., Dr. Grace Nwosu" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
-                  </div>
-                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Campus / Location *</label>
-                      <input type="text" id="pha-campus" required placeholder="e.g., NDU / Amassoma" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
-                    </div>
-                    <div>
-                      <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Helper Base Fee (₦) *</label>
-                      <input type="number" id="pha-fee" required value="5000" min="500" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono text-slate-900 dark:text-white">
-                    </div>
-                  </div>
-                  <div id="pha-fee-preview" class="p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/25 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
-                    Published Student Fee (+10%): <strong class="font-mono">₦5,500</strong> · Helper Gets: <strong class="font-mono">₦5,000</strong> · Admin 10%: <strong class="font-mono">₦500</strong>
-                  </div>
-                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Phone / WhatsApp *</label>
-                      <input type="tel" id="pha-phone" required placeholder="+234 803 123 4567" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
-                    </div>
-                    <div>
-                      <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Helper Email *</label>
-                      <input type="email" id="pha-email" required placeholder="grace@uninestnigeria.com" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
-                    </div>
-                  </div>
-                  <div>
-                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Upload Helper Portrait (Optional)</label>
-                    <label for="pha-photo-file" class="block w-full px-3 py-2.5 rounded-lg border border-dashed border-slate-300 dark:border-slate-700 hover:border-emerald-500 bg-slate-50 dark:bg-slate-800/60 text-xs font-bold text-center text-slate-700 dark:text-slate-200 cursor-pointer truncate">
-                      <span id="pha-photo-label">Upload Helper Photo (JPG, PNG, WebP)</span>
-                    </label>
-                    <input type="file" id="pha-photo-file" accept="image/*" class="hidden">
-                  </div>
-                  <div>
-                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Specialty / Subjects *</label>
-                    <input type="text" id="pha-spec" required placeholder="e.g., SPSS Data Analysis &amp; Chapters 1-5" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
-                  </div>
-                  <div>
-                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Short Bio *</label>
-                    <textarea id="pha-bio" rows="2" required placeholder="Experience and departments covered..." class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white"></textarea>
-                  </div>
-                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Login Name *</label>
-                      <input type="text" id="pha-login" required minlength="2" placeholder="grace" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
-                    </div>
-                    <div>
-                      <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Access Code * (4+ chars)</label>
-                      <input type="text" id="pha-code" required minlength="4" value="${generateCode('PRJ')}" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono font-bold text-slate-900 dark:text-white">
-                    </div>
-                  </div>
-                  <button type="submit" class="w-full py-2.5 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs uppercase cursor-pointer">
-                    Post Helper to Projects Platform →
-                  </button>
-                </form>
-              </div>
-
-              <div class="lg:col-span-7 space-y-6">
-                <div class="rounded-2xl bg-white dark:bg-slate-900 border ${pendingHelperUnlocks.length > 0 ? 'border-amber-400' : 'border-slate-200 dark:border-slate-800'} p-6">
-                  <h2 class="text-base font-black text-slate-950 dark:text-white mb-1">Contact Unlock Payments (${payments.length}) ${pendingHelperUnlocks.length > 0 ? `· <span class="text-amber-600">${pendingHelperUnlocks.length} Pending</span>` : ''}</h2>
-                  <p class="text-xs text-slate-500 dark:text-slate-400 mb-3">Confirm student UBA transfer to unlock private helper contact, release helper share, and credit 10% to Admin.</p>
-                  ${payments.length === 0 ? `<p class="text-xs text-slate-500 dark:text-slate-400">No contact unlock payments recorded yet.</p>` : `
-                    <div class="space-y-2.5 max-h-72 overflow-y-auto pr-1">
-                      ${payments.map(p => {
-                        const st = p.status || 'confirmed';
-                        const { amt, partner, adm } = splitHelperRec(p);
-                        return `
-                          <div class="p-3 rounded-xl ${st === 'pending_confirmation' ? 'bg-amber-500/10 border-amber-500/30' : 'bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-800'} border space-y-2 text-xs">
-                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                              <div class="min-w-0 flex-1">
-                                <p class="font-extrabold text-slate-900 dark:text-white break-words">${escapeHtml(p.studentName)} → ${escapeHtml(p.helperName)}</p>
-                                <p class="text-[11px] font-mono text-indigo-600 dark:text-indigo-400 break-words">Helper Share: ₦${partner.toLocaleString()} + 10% Admin: ₦${adm.toLocaleString()}</p>
-                                <p class="text-[11px] text-slate-500 dark:text-slate-400 break-words">Ref: ${escapeHtml(p.paymentRef)} · ${escapeHtml(p.studentPhone || '')} · ${escapeHtml(p.createdAt)}</p>
-                              </div>
-                              <div class="text-left sm:text-right shrink-0">
-                                <span class="font-mono font-black text-emerald-600 dark:text-emerald-400 block">₦${amt.toLocaleString()}</span>
-                                <span class="text-[10px] font-bold uppercase ${st === 'confirmed' ? 'text-emerald-600' : st === 'rejected' ? 'text-red-500' : 'text-amber-600'}">${escapeHtml(st.replace('_', ' '))}</span>
-                              </div>
-                            </div>
-                            ${st === 'pending_confirmation' ? `
-                              <div class="flex flex-wrap gap-2 pt-1">
-                                <button type="button" data-pha-unlock-act="confirmed" data-unlock-id="${escapeHtml(p.id)}" class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold cursor-pointer">Confirm &amp; Release Split ✓</button>
-                                <button type="button" data-pha-unlock-act="rejected" data-unlock-id="${escapeHtml(p.id)}" class="px-3 py-1 rounded-lg bg-red-600 hover:bg-red-700 text-white text-[11px] font-bold cursor-pointer">Reject ✕</button>
-                              </div>
-                            ` : ''}
-                          </div>
-                        `;
-                      }).join('')}
-                    </div>
-                  `}
-                </div>
-
-                <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6">
-                  <h2 class="text-base font-black text-slate-950 dark:text-white mb-4">Posted Project Helpers (${state.projectHelpers.length})</h2>
-                  <div class="space-y-3">
-                    ${state.projectHelpers.map(h => {
-                      const acc = state.accounts.find(a => a.helperId === h.id);
-                      const pubFee = Number(h.unlockFee || 5500);
-                      const baseFee = Number(h.baseFee || Math.round(pubFee / 1.10));
-                      return `
-                        <div class="p-4 rounded-xl border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                          <div class="flex items-start gap-3 min-w-0 flex-1">
-                            ${renderAvatarBoxHtml(h.photo, h.name, 'w-12 h-12 rounded-xl shrink-0 border border-slate-200 dark:border-slate-700', 'text-xs bg-emerald-600')}
-                            <div class="min-w-0">
-                              <p class="text-xs font-extrabold text-slate-900 dark:text-white break-words">${escapeHtml(h.name)}</p>
-                              <p class="text-[11px] text-slate-500 dark:text-slate-400 break-words">${escapeHtml(h.campus)} · Published ₦${pubFee.toLocaleString()} (Base ₦${baseFee.toLocaleString()}) · ${(h.reviews || []).length} reviews</p>
-                              ${acc ? `<p class="text-[11px] font-mono text-emerald-600 dark:text-emerald-400 font-bold break-words">Login: ${escapeHtml(acc.loginName)} / ${escapeHtml(acc.code)} · Wallet: ₦${Number(acc.balance || 0).toLocaleString()}</p>` : ''}
-                            </div>
-                          </div>
-                          <div class="flex flex-wrap items-center gap-2 shrink-0 self-start sm:self-center">
-                            <button type="button" data-pha-edit="${escapeHtml(h.id)}" class="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 hover:border-emerald-500 text-xs font-bold cursor-pointer">Edit</button>
-                            <button type="button" data-pha-toggle="${escapeHtml(h.id)}" class="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${h.active !== false ? 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200' : 'bg-emerald-600 text-white'}">
-                              ${h.active !== false ? 'Hide' : 'Publish'}
-                            </button>
-                            <button type="button" data-pha-delete="${escapeHtml(h.id)}" class="px-3 py-1.5 rounded-lg bg-red-600/10 text-red-600 dark:text-red-400 border border-red-500/30 hover:bg-red-600 hover:text-white text-xs font-bold cursor-pointer transition">Delete</button>
-                          </div>
-                        </div>
-                      `;
-                    }).join('')}
-                  </div>
-                </div>
-
-                <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6">
-                  <h2 class="text-base font-black text-slate-950 dark:text-white mb-3">Project Work Desk Submissions (${projectDesks.length})</h2>
-                  ${projectDesks.length === 0 ? `<p class="text-xs text-slate-500">No project work desk requests received yet.</p>` : `
-                    <div class="space-y-2.5 max-h-56 overflow-y-auto pr-1">
-                      ${projectDesks.map(sub => `
-                        <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
-                          <div class="min-w-0 flex-1">
-                            <p class="font-extrabold text-slate-950 dark:text-white break-words">${escapeHtml(sub.studentName)} · ${escapeHtml(sub.school)}</p>
-                            <p class="text-[11px] text-slate-500 dark:text-slate-400 break-words">${escapeHtml(sub.phone)} · ${escapeHtml(sub.summary)}</p>
-                          </div>
-                          ${sub.status === 'pending_review' ? `
-                            <div class="flex gap-1.5 shrink-0 self-start sm:self-center">
-                              <button type="button" data-sub-act="confirmed" data-sub-id="${escapeHtml(sub.id)}" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-bold cursor-pointer">Review ✓</button>
-                              <button type="button" data-sub-act="rejected" data-sub-id="${escapeHtml(sub.id)}" class="px-2.5 py-1 rounded-lg bg-red-600 text-white text-[11px] font-bold cursor-pointer">✕</button>
-                            </div>
-                          ` : `<span class="text-[10px] font-bold uppercase shrink-0 ${sub.status === 'confirmed' ? 'text-emerald-600' : 'text-red-500'}">${escapeHtml(sub.status)}</span>`}
-                        </div>
-                      `).join('')}
-                    </div>
-                  `}
-                </div>
-              </div>
-            </div>
+            ${renderAdminWorkspaceShell({
+              accent: 'emerald',
+              menuTitle: 'Helpers Admin Menu',
+              items: phaMenuItems,
+              activeId: helperAdminTab,
+              sectionTitle: phaMeta.title,
+              sectionSubtitle: phaMeta.sub,
+              headerActionHtml: phaActionBtn,
+              contentHtml: phaBodyHtml
+            })}
           `;
+
+          bindAdminWorkspaceShell(
+            (nextTab) => { helperAdminTab = nextTab; renderDashboardByRole(user); },
+            () => { renderDashboardByRole(user); }
+          );
+          dashContent.querySelectorAll('[data-pha-goto]').forEach(btn => {
+            btn.addEventListener('click', () => {
+              helperAdminTab = btn.getAttribute('data-pha-goto') || 'helpers';
+              adminMobileMenuOpen = false;
+              renderDashboardByRole(user);
+            });
+          });
 
           dashContent.querySelectorAll('[data-pha-unlock-act]').forEach(btn => {
             btn.addEventListener('click', async () => {
