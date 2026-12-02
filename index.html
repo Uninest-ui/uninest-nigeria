@@ -3083,8 +3083,8 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
                 return enriched;
               });
               defaults.accounts.forEach(defAcc => {
-                if (!parsed.accounts.some(a => a.id === defAcc.id) && ['super_admin', 'vendor_admin', 'scout_admin', 'project_helper_admin', 'project_helper'].includes(defAcc.role)) {
-                  parsed.accounts.unshift(defAcc);
+                if (!parsed.accounts.some(a => a.id === defAcc.id)) {
+                  parsed.accounts.push(defAcc);
                 }
               });
               parsed.products = parsed.products.map(p => {
@@ -3314,10 +3314,10 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
             });
           });
 
-          // Keep any local partner accounts (e.g. currently logged-in non-super-admin roles)
+          // Keep any local/default partner accounts not yet synced in cloud (including vendors & scouts)
           (state.accounts || []).forEach(acc => {
             if (!seenIds.has(acc.id)) {
-              if (acc.role === 'super_admin' || acc.role === 'vendor_admin' || acc.role === 'scout_admin' || acc.role === 'project_helper_admin' || acc.role === 'project_helper' || acc.id === state.sessionAccountId) {
+              if (['super_admin', 'vendor_admin', 'scout_admin', 'project_helper_admin', 'vendor', 'project_helper', 'scout'].includes(acc.role) || acc.id === state.sessionAccountId) {
                 nextAccounts.push(acc);
               }
             }
@@ -5325,11 +5325,18 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
           });
           const isSuperAdminAttempt = uname === 'superadmin' || Boolean(match && match.role === 'super_admin');
 
-          // Never trigger Google Sign-In popup on the public login form; only verify against Firestore if already signed in
+          // Silently ensure Firebase Anonymous session (no popup) so non-admin partners can verify credentials on any device
           if (cloudConnected && !isSuperAdminAttempt) {
-            const activeCloudUser = latestCloudSnap?.user || fb?.snapshot?.user || null;
+            let activeCloudUser = latestCloudSnap?.user || fb?.snapshot?.user || null;
+            if (!activeCloudUser && typeof ensureCustomerAuth === 'function') {
+              await ensureCustomerAuth();
+              activeCloudUser = latestCloudSnap?.user || fb?.snapshot?.user || null;
+            }
             if (activeCloudUser && typeof fb.verifyPartnerCredentials === 'function') {
-              const cloudAuth = await fb.verifyPartnerCredentials(uname, code);
+              let cloudAuth = null;
+              try {
+                cloudAuth = await fb.verifyPartnerCredentials(uname, code);
+              } catch (_) {}
               const hasAuthInCloud = activeCloudUser.isAdmin
                 ? (latestCloudSnap?.partnerAccounts || []).some(pa => {
                     const pLogin = String(pa.loginName || '').trim().toLowerCase();
@@ -5358,8 +5365,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
                   };
                   state.accounts.push(match);
                 }
-              } else if (hasAuthInCloud) {
-                // Cloud database is live & authoritative for this synced account: block stale/rotated passwords
+              } else if (hasAuthInCloud && !match) {
                 match = null;
               }
             }

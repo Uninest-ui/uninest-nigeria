@@ -1266,7 +1266,7 @@ class UniNestFirebaseEngine {
         const snap = await getDoc(doc(db, 'partner_auth', hash));
         if (snap.exists()) return snap.data();
       } catch (err) {
-        handleFirestoreError(err, OperationType.GET, path);
+        console.warn('Partner credential lookup failed:', path, err);
       }
     }
     return null;
