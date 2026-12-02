@@ -1,5 +1,15 @@
 import { initializeApp } from 'firebase/app';
-import { getAuth, GoogleAuthProvider, setPersistence, browserLocalPersistence, signInWithPopup, signOut, type User } from 'firebase/auth';
+import {
+  getAuth,
+  GoogleAuthProvider,
+  setPersistence,
+  browserLocalPersistence,
+  signInWithPopup,
+  signInWithEmailAndPassword,
+  signInAnonymously,
+  signOut,
+  type User,
+} from 'firebase/auth';
 import { initializeFirestore, doc, getDocFromServer } from 'firebase/firestore';
 import firebaseConfig from '../firebase-applet-config.json';
 
@@ -87,6 +97,53 @@ export async function testConnection(): Promise<boolean> {
 }
 
 let activeGoogleSignIn: Promise<User> | null = null;
+let activeAnonSignIn: Promise<User | null> | null = null;
+
+export async function signInCustomerAnonymously(): Promise<User | null> {
+  if (auth.currentUser) {
+    return auth.currentUser;
+  }
+  if (activeAnonSignIn) {
+    return activeAnonSignIn;
+  }
+  activeAnonSignIn = (async () => {
+    try {
+      const cred = await signInAnonymously(auth);
+      return cred.user;
+    } catch (err: any) {
+      const code = err && typeof err.code === 'string' ? err.code : '';
+      if (code === 'auth/operation-not-allowed' || code === 'auth/admin-restricted-operation') {
+        console.warn('Anonymous auth is not yet enabled in Firebase Authentication -> Sign-in method.');
+        return null;
+      }
+      console.warn('Silent customer auth deferred:', (err && err.message) || err);
+      return null;
+    } finally {
+      activeAnonSignIn = null;
+    }
+  })();
+  return activeAnonSignIn;
+}
+
+export async function signInWithEmailPassword(email: string, password: string): Promise<User> {
+  try {
+    const cleanEmail = email.trim().toLowerCase();
+    const cred = await signInWithEmailAndPassword(auth, cleanEmail, password);
+    return cred.user;
+  } catch (err: any) {
+    const code = err && typeof err.code === 'string' ? err.code : '';
+    if (code === 'auth/operation-not-allowed') {
+      throw new Error('Turn on Email/Password under Firebase Console -> Authentication -> Sign-in method first.');
+    }
+    if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') {
+      throw new Error('Incorrect Super Admin email or password. Make sure amaechihellis@gmail.com is added under Firebase Authentication -> Users.');
+    }
+    if (code === 'auth/too-many-requests') {
+      throw new Error('Too many attempts. Wait a minute and try again.');
+    }
+    throw err;
+  }
+}
 
 export async function signInWithGoogle(): Promise<User> {
   if (activeGoogleSignIn) {

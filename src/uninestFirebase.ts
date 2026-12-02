@@ -21,6 +21,8 @@ import {
   OperationType,
   handleFirestoreError,
   signInWithGoogle,
+  signInWithEmailPassword,
+  signInCustomerAnonymously,
   signOutGoogle,
   testConnection,
 } from './firebase';
@@ -223,7 +225,9 @@ class UniNestFirebaseEngine {
   }
 
   private async checkIsAdmin(fbUser: User): Promise<boolean> {
-    if (fbUser.email === 'amaechihellis@gmail.com' && fbUser.emailVerified) {
+    const emailLower = (fbUser.email || '').toLowerCase();
+    const isPasswordProvider = fbUser.providerData?.some((p) => p.providerId === 'password');
+    if (emailLower === 'amaechihellis@gmail.com' && (fbUser.emailVerified || isPasswordProvider)) {
       return true;
     }
     try {
@@ -588,12 +592,25 @@ class UniNestFirebaseEngine {
     this.emit();
   }
 
-  public async ensureGoogleAuth(): Promise<User> {
-    if (auth.currentUser && auth.currentUser.emailVerified) {
+  public async ensureCustomerAuth(): Promise<User | null> {
+    if (auth.currentUser) {
       await this.hydrateUserSnapshot(auth.currentUser);
       return auth.currentUser;
     }
-    const u = await signInWithGoogle();
+    const u = await signInCustomerAnonymously();
+    if (u) {
+      await this.hydrateUserSnapshot(u);
+    }
+    return u;
+  }
+
+  public async ensureGoogleAuth(): Promise<User | null> {
+    return this.ensureCustomerAuth();
+  }
+
+  public async signInPassword(email: string, password: string): Promise<User> {
+    this.seedAttempts = 0;
+    const u = await signInWithEmailPassword(email, password);
     await this.hydrateUserSnapshot(u);
     return u;
   }
@@ -620,7 +637,7 @@ class UniNestFirebaseEngine {
     counts: { vendors: number; products: number; scouts: number; helpers: number; accounts: number; extras: number };
   }> {
     if (!auth.currentUser || !this.snapshot.user?.isAdmin) {
-      throw new Error('Super Admin Google account verification is required before syncing to Firebase.');
+      throw new Error('Super Admin Firebase verification is required before syncing to Firebase.');
     }
 
     const forceUpdate = Boolean(options.forceUpdate);

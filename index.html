@@ -2405,13 +2405,8 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
             return;
           }
           const fb = window.UniNestFirebase;
-          if (fb) {
-            try {
-              await fb.ensureGoogleAuth();
-            } catch (_) {
-              showToast('Sign-In Required', 'Please sign in with Google to submit your payment to Scouts Admin.');
-              return;
-            }
+          if (fb && typeof fb.ensureCustomerAuth === 'function') {
+            await fb.ensureCustomerAuth();
           }
           const booking = {
             id: `sr-${Date.now()}`,
@@ -3155,7 +3150,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
         }
         const fbUser = latestCloudSnap?.user || fb?.snapshot?.user || null;
         if (!fb || !fbUser || !fbUser.isAdmin) {
-          showToast('Google Verification Required', 'Click Continue with Google inside your Super Admin Dashboard first.');
+          showToast('Firebase Connection Required', 'Connect with your Super Admin Firebase email and password at the top of this screen first.');
           return null;
         }
         if (saSyncInFlight) return null;
@@ -3209,13 +3204,13 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
           if (!authReady) {
             saGoogleStatus.textContent = 'Restoring Firebase connection...';
           } else if (fbUser && !fbUser.isAdmin) {
-            saGoogleStatus.textContent = `Signed in as ${fbUser.email || fbUser.displayName} (Not Super Admin email). Switch to amaechihellis@gmail.com once.`;
+            saGoogleStatus.textContent = 'Enter your Super Admin email & Firebase password below once to link Firebase on this browser.';
           } else if (!fbUser) {
-            saGoogleStatus.textContent = 'One-time setup: connect your Super Admin Google account once to link Firebase on this browser.';
+            saGoogleStatus.textContent = 'Enter amaechihellis@gmail.com and the Firebase password you created under Authentication -> Users.';
           }
         }
         if (saGoogleBtn) {
-          saGoogleBtn.textContent = fbUser ? 'Switch Google Account' : 'Continue with Google';
+          saGoogleBtn.textContent = dashAuthInFlight ? 'Connecting...' : 'Connect Firebase';
         }
         if (saSyncBtn) {
           saSyncBtn.disabled = saSyncInFlight || !isSuperAdminSession || !isGoogleSuperAdmin;
@@ -3418,7 +3413,10 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
         state.serviceSubmissions.unshift(item);
         saveState();
         const fb = window.UniNestFirebase;
-        if (fb && latestCloudSnap && latestCloudSnap.user && typeof fb.submitServiceForm === 'function') {
+        if (fb && typeof fb.ensureCustomerAuth === 'function') {
+          await fb.ensureCustomerAuth();
+        }
+        if (fb && typeof fb.submitServiceForm === 'function') {
           await fb.submitServiceForm(item);
         }
       };
@@ -3998,13 +3996,8 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
           }
 
           const fb = window.UniNestFirebase;
-          if (fb) {
-            try {
-              await fb.ensureGoogleAuth();
-            } catch (_) {
-              showToast('Sign-In Required', 'Please complete Google sign-in so Vendor Admin can verify your order.');
-              return;
-            }
+          if (fb && typeof fb.ensureCustomerAuth === 'function') {
+            await fb.ensureCustomerAuth();
           }
 
           const customerTotal = Number(activeBuyProd.price || 0) * activeBuyQty;
@@ -4200,13 +4193,8 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
           }
 
           const fb = window.UniNestFirebase;
-          if (fb) {
-            try {
-              await fb.ensureGoogleAuth();
-            } catch (_) {
-              showToast('Sign-In Required', 'Please complete Google sign-in so Vendor Admin can confirm your cart payment.');
-              return;
-            }
+          if (fb && typeof fb.ensureCustomerAuth === 'function') {
+            await fb.ensureCustomerAuth();
           }
 
           const batchOrderId = `crt-${Date.now()}`;
@@ -4348,13 +4336,8 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
           if (!studentName || !studentPhone || !paymentRef) return;
 
           const fb = window.UniNestFirebase;
-          if (fb) {
-            try {
-              await fb.ensureGoogleAuth();
-            } catch (_) {
-              showToast('Sign-In Required', 'Please sign in with Google so Project Helper Admin can verify your unlock payment.');
-              return;
-            }
+          if (fb && typeof fb.ensureCustomerAuth === 'function') {
+            await fb.ensureCustomerAuth();
           }
 
           if (!Array.isArray(state.helperPayments)) state.helperPayments = [];
@@ -4572,11 +4555,8 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
             if (!author || !text) return;
 
             const fb = window.UniNestFirebase;
-            if (fb) {
-              try { await fb.ensureGoogleAuth(); } catch (_) {
-                showToast('Sign-In Required', 'Please sign in with Google to post your verified review.');
-                return;
-              }
+            if (fb && typeof fb.ensureCustomerAuth === 'function') {
+              await fb.ensureCustomerAuth();
             }
 
             const helper = state.projectHelpers.find(h => h.id === helperId);
@@ -4671,11 +4651,8 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
           if (!studentName || !studentPhone || !taskDesc || !paymentRef) return;
 
           const fb = window.UniNestFirebase;
-          if (fb) {
-            try { await fb.ensureGoogleAuth(); } catch (_) {
-              showToast('Sign-In Required', 'Please sign in with Google so Scouts Admin can verify your unlock payment.');
-              return;
-            }
+          if (fb && typeof fb.ensureCustomerAuth === 'function') {
+            await fb.ensureCustomerAuth();
           }
 
           if (!Array.isArray(state.scoutPayments)) state.scoutPayments = [];
@@ -4916,11 +4893,8 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
             if (!author || !text) return;
 
             const fb = window.UniNestFirebase;
-            if (fb) {
-              try { await fb.ensureGoogleAuth(); } catch (_) {
-                showToast('Sign-In Required', 'Please sign in with Google to post your verified review.');
-                return;
-              }
+            if (fb && typeof fb.ensureCustomerAuth === 'function') {
+              await fb.ensureCustomerAuth();
             }
 
             const scout = state.accounts.find(a => a.id === scoutId && a.role === 'scout');
@@ -5445,10 +5419,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
           const isGoogleSuperAdmin = Boolean(fbUser && fbUser.isAdmin);
           const googleStatusText = !authReady
             ? 'Restoring Firebase connection...'
-            : (fbUser && !fbUser.isAdmin
-                ? `Signed in as ${fbUser.email || fbUser.displayName} (Not Super Admin email). Switch to amaechihellis@gmail.com once.`
-                : 'One-time setup: connect your Super Admin Google account once to link Firebase on this browser.');
-          const googleBtnText = fbUser ? 'Switch Google Account' : 'Continue with Google';
+            : 'Enter amaechihellis@gmail.com and the Firebase password you created under Authentication -> Users.';
           const cloudSummary = cloudSnap
             ? `Cloud counts: ${(cloudSnap.vendors || []).length} vendors · ${(cloudSnap.products || []).length} products · ${(cloudSnap.scouts || []).length} scouts · ${(cloudSnap.projectHelpers || []).length} helpers · ${(cloudSnap.partnerAccounts || []).length} accounts`
             : 'Waiting for Firebase connection...';
@@ -5460,7 +5431,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
                 <div>
                   <span class="inline-block px-2.5 py-0.5 rounded bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 text-[10px] font-extrabold uppercase tracking-wider">Super Admin Command Center</span>
                   <h2 class="text-lg font-black text-slate-950 dark:text-white mt-1">Firebase Sync, 10% Department Balances &amp; Admin Passwords</h2>
-                  <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">${isGoogleSuperAdmin ? 'Firebase is connected and active. Manage sync, department 10% balances, and admin passwords below.' : (!authReady ? 'Restoring saved Firebase connection...' : 'Connect your Super Admin Google account once on this browser to activate Firebase sync.')}</p>
+                  <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">${isGoogleSuperAdmin ? 'Firebase is connected and active. Manage sync, department 10% balances, and admin passwords below.' : (!authReady ? 'Restoring saved Firebase connection...' : 'Connect once with your Super Admin Firebase email and password below to activate sync (no Google popup).')}</p>
                 </div>
                 <div id="sa-connected-bar" class="${isGoogleSuperAdmin ? '' : 'hidden'} flex items-center gap-2 px-3 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/25 text-xs">
                   <span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
@@ -5469,15 +5440,19 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
                 </div>
               </div>
 
-              <div id="sa-google-prompt-card" class="${(!authReady || isGoogleSuperAdmin) ? 'hidden ' : ''}p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div class="text-xs min-w-0 flex-1">
+              <form id="sa-google-prompt-card" class="${(!authReady || isGoogleSuperAdmin) ? 'hidden ' : ''}p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 space-y-3">
+                <div class="text-xs">
                   <span class="font-extrabold text-slate-900 dark:text-white block">One-Time Firebase Connection</span>
                   <span id="sa-dash-google-status" class="text-slate-600 dark:text-slate-300 break-words block mt-0.5">${escapeHtml(googleStatusText)}</span>
                 </div>
-                <button type="button" id="sa-dash-google-btn" class="w-full sm:w-auto shrink-0 px-4 py-2.5 rounded-lg bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:bg-orange-500 hover:text-white text-xs font-extrabold transition cursor-pointer whitespace-nowrap">
-                  ${escapeHtml(googleBtnText)}
-                </button>
-              </div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <input type="email" id="sa-fb-email" value="amaechihellis@gmail.com" required placeholder="Super Admin Email" class="px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500">
+                  <input type="password" id="sa-fb-password" required placeholder="Firebase Password" class="px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500">
+                  <button type="submit" id="sa-dash-google-btn" class="w-full px-4 py-2.5 rounded-lg bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:bg-orange-500 hover:text-white text-xs font-extrabold transition cursor-pointer whitespace-nowrap">
+                    Connect Firebase
+                  </button>
+                </div>
+              </form>
 
               <div class="p-4 rounded-xl bg-indigo-500/5 border border-indigo-500/25 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div class="text-xs min-w-0 flex-1">
@@ -5496,31 +5471,38 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
           const saBody = document.getElementById('sa-dash-body');
           renderSuperAdminSecurityList(saBody);
 
+          const saConnectFormEl = document.getElementById('sa-google-prompt-card');
           const saGoogleBtnEl = document.getElementById('sa-dash-google-btn');
-          if (saGoogleBtnEl) {
-            saGoogleBtnEl.addEventListener('click', async () => {
+          if (saConnectFormEl && saGoogleBtnEl) {
+            saConnectFormEl.addEventListener('submit', async (e) => {
+              e.preventDefault();
               const fb = window.UniNestFirebase;
               if (!fb) {
                 showToast('Please Wait', 'Account service is still starting. Please try again in a moment.');
                 return;
               }
+              const emailVal = (document.getElementById('sa-fb-email')?.value || '').trim();
+              const passVal = document.getElementById('sa-fb-password')?.value || '';
+              if (!emailVal || !passVal) {
+                showToast('Missing Details', 'Enter your Super Admin email and password.');
+                return;
+              }
               if (dashAuthInFlight || saGoogleBtnEl.disabled) return;
               dashAuthInFlight = true;
               saGoogleBtnEl.disabled = true;
+              saGoogleBtnEl.textContent = 'Connecting...';
               try {
-                if (latestCloudSnap?.user && !latestCloudSnap.user.isAdmin) {
-                  await fb.signOutGoogle();
-                }
-                await fb.signInGoogle();
+                await fb.signInPassword(emailVal, passVal);
                 showToast('Connected!', 'Firebase Super Admin session saved for this browser.');
                 if (fb.snapshot?.user?.isAdmin) {
                   await runSuperAdminFirebaseSync(true);
                 }
               } catch (err) {
-                showToast('Google Sign-In', (err && err.message) || 'Could not complete Google verification.');
+                showToast('Firebase Sign-In', (err && err.message) || 'Could not connect Firebase. Check email/password.');
               } finally {
                 dashAuthInFlight = false;
                 saGoogleBtnEl.disabled = false;
+                saGoogleBtnEl.textContent = 'Connect Firebase';
               }
             });
           }
@@ -5531,7 +5513,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
               const fb = window.UniNestFirebase;
               if (!fb) return;
               await fb.signOutGoogle();
-              showToast('Disconnected', 'Firebase Google session disconnected.');
+              showToast('Disconnected', 'Firebase Super Admin session disconnected.');
             });
           }
 

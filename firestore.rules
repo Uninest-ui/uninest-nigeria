@@ -28,16 +28,12 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    function isVerifiedUser() {
-      return isSignedIn() && request.auth.token.email_verified == true;
-    }
-
     function isSuperAdmin() {
-      return isVerifiedUser() && request.auth.token.email == 'amaechihellis@gmail.com';
+      return isSignedIn() && request.auth.token.email == 'amaechihellis@gmail.com' && (request.auth.token.email_verified == true || request.auth.token.firebase.sign_in_provider == 'password');
     }
 
     function isAdmin() {
-      return isSuperAdmin() || (isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+      return isSuperAdmin() || (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
     }
 
     function isValidId(id) {
@@ -375,7 +371,7 @@ service cloud.firestore {
 
     // Admins Registry
     match /admins/{adminId} {
-      allow get: if isVerifiedUser() && isValidId(adminId) && (isAdmin() || request.auth.uid == adminId);
+      allow get: if isSignedIn() && isValidId(adminId) && (isAdmin() || request.auth.uid == adminId);
       allow list: if isSuperAdmin();
       allow create: if isAdmin() && isValidId(adminId) && isValidAdminUser(incoming()) && incoming().createdAt == request.time;
       allow update: if isAdmin() && isValidId(adminId) && isValidAdminUser(incoming()) &&
@@ -385,7 +381,7 @@ service cloud.firestore {
 
     // Platform Commission Summary
     match /platform_stats/{statId} {
-      allow get: if isVerifiedUser() && isValidId(statId);
+      allow get: if isSignedIn() && isValidId(statId);
       allow list: if isSuperAdmin();
       allow create: if isAdmin() && isValidId(statId) && isValidPlatformStats(incoming()) && incoming().updatedAt == request.time;
       allow update: if isAdmin() && isValidId(statId) && isValidPlatformStats(incoming()) &&
@@ -399,7 +395,7 @@ service cloud.firestore {
       allow get: if isValidId(vendorId);
       allow list: if true;
       allow create: if isAdmin() && isValidId(vendorId) && isValidVendor(incoming()) && incoming().createdAt == request.time && incoming().updatedAt == request.time;
-      allow update: if isVerifiedUser() && isValidId(vendorId) && isValidVendor(incoming()) &&
+      allow update: if isSignedIn() && isValidId(vendorId) && isValidVendor(incoming()) &&
         incoming().id == existing().id && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time && (
           isAdmin() ||
           (existing().ownerUid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['shopTagline', 'avatar', 'location', 'updatedAt']))
@@ -411,37 +407,37 @@ service cloud.firestore {
     match /products/{productId} {
       allow get: if isValidId(productId);
       allow list: if true;
-      allow create: if isVerifiedUser() && isValidId(productId) && isValidProduct(incoming()) &&
+      allow create: if isSignedIn() && isValidId(productId) && isValidProduct(incoming()) &&
         incoming().createdAt == request.time && incoming().updatedAt == request.time &&
         exists(/databases/$(database)/documents/vendors/$(incoming().vendorId)) && (
           isAdmin() ||
           get(/databases/$(database)/documents/vendors/$(incoming().vendorId)).data.ownerUid == request.auth.uid
         );
-      allow update: if isVerifiedUser() && isValidId(productId) && isValidProduct(incoming()) &&
+      allow update: if isSignedIn() && isValidId(productId) && isValidProduct(incoming()) &&
         incoming().id == existing().id && incoming().vendorId == existing().vendorId && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time && (
           isAdmin() ||
           (existing().vendorOwnerUid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'vendorPrice', 'price', 'image', 'description', 'status', 'updatedAt']))
         );
-      allow delete: if isVerifiedUser() && isValidId(productId) && (
+      allow delete: if isSignedIn() && isValidId(productId) && (
         isAdmin() || existing().vendorOwnerUid == request.auth.uid
       );
     }
 
     // Marketplace Orders (Customer PII Protected + Admin Confirmation Gate)
     match /orders/{orderId} {
-      allow get: if isVerifiedUser() && isValidId(orderId) && (
+      allow get: if isSignedIn() && isValidId(orderId) && (
         isAdmin() || existing().buyerUid == request.auth.uid || existing().vendorOwnerUid == request.auth.uid
       );
-      allow list: if isVerifiedUser() && (
+      allow list: if isSignedIn() && (
         isSuperAdmin() || resource.data.buyerUid == request.auth.uid || resource.data.vendorOwnerUid == request.auth.uid
       );
-      allow create: if isVerifiedUser() && isValidId(orderId) && isValidOrder(incoming()) &&
+      allow create: if isSignedIn() && isValidId(orderId) && isValidOrder(incoming()) &&
         incoming().buyerUid == request.auth.uid &&
         incoming().paymentStatus == 'pending_confirmation' &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time &&
         exists(/databases/$(database)/documents/vendors/$(incoming().vendorId));
-      allow update: if isVerifiedUser() && isValidId(orderId) && isValidOrder(incoming()) &&
+      allow update: if isSignedIn() && isValidId(orderId) && isValidOrder(incoming()) &&
         incoming().id == existing().id && incoming().buyerUid == existing().buyerUid &&
         incoming().vendorId == existing().vendorId && incoming().total == existing().total &&
         incoming().vendorShare == existing().vendorShare && incoming().adminCommission == existing().adminCommission &&
@@ -456,9 +452,9 @@ service cloud.firestore {
 
     // Top Vendor Placement Boost Requests (Admin Confirmation Gate)
     match /featured_requests/{reqId} {
-      allow get: if isVerifiedUser() && isValidId(reqId) && (isAdmin() || existing().requesterUid == request.auth.uid);
-      allow list: if isVerifiedUser() && (isSuperAdmin() || resource.data.requesterUid == request.auth.uid);
-      allow create: if isVerifiedUser() && isValidId(reqId) && isValidFeaturedRequest(incoming()) &&
+      allow get: if isSignedIn() && isValidId(reqId) && (isAdmin() || existing().requesterUid == request.auth.uid);
+      allow list: if isSignedIn() && (isSuperAdmin() || resource.data.requesterUid == request.auth.uid);
+      allow create: if isSignedIn() && isValidId(reqId) && isValidFeaturedRequest(incoming()) &&
         incoming().requesterUid == request.auth.uid &&
         incoming().status == 'pending_confirmation' &&
         incoming().createdAt == request.time &&
@@ -466,7 +462,7 @@ service cloud.firestore {
         exists(/databases/$(database)/documents/vendors/$(incoming().vendorId)) && (
           isAdmin() || get(/databases/$(database)/documents/vendors/$(incoming().vendorId)).data.ownerUid == request.auth.uid
         );
-      allow update: if isVerifiedUser() && isValidId(reqId) && isValidFeaturedRequest(incoming()) &&
+      allow update: if isSignedIn() && isValidId(reqId) && isValidFeaturedRequest(incoming()) &&
         incoming().id == existing().id && incoming().requesterUid == existing().requesterUid &&
         incoming().vendorId == existing().vendorId && incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time &&
@@ -478,9 +474,9 @@ service cloud.firestore {
 
     // Vendor Withdrawals (PII/Bank Info Protected)
     match /withdrawals/{withdrawalId} {
-      allow get: if isVerifiedUser() && isValidId(withdrawalId) && (isAdmin() || existing().requesterUid == request.auth.uid);
-      allow list: if isVerifiedUser() && (isSuperAdmin() || resource.data.requesterUid == request.auth.uid);
-      allow create: if isVerifiedUser() && isValidId(withdrawalId) && isValidWithdrawal(incoming()) &&
+      allow get: if isSignedIn() && isValidId(withdrawalId) && (isAdmin() || existing().requesterUid == request.auth.uid);
+      allow list: if isSignedIn() && (isSuperAdmin() || resource.data.requesterUid == request.auth.uid);
+      allow create: if isSignedIn() && isValidId(withdrawalId) && isValidWithdrawal(incoming()) &&
         incoming().requesterUid == request.auth.uid &&
         incoming().status == 'pending' &&
         incoming().createdAt == request.time &&
@@ -488,7 +484,7 @@ service cloud.firestore {
         exists(/databases/$(database)/documents/vendors/$(incoming().vendorId)) && (
           isAdmin() || get(/databases/$(database)/documents/vendors/$(incoming().vendorId)).data.ownerUid == request.auth.uid
         );
-      allow update: if isVerifiedUser() && isValidId(withdrawalId) && isValidWithdrawal(incoming()) &&
+      allow update: if isSignedIn() && isValidId(withdrawalId) && isValidWithdrawal(incoming()) &&
         incoming().id == existing().id && incoming().requesterUid == existing().requesterUid &&
         incoming().vendorId == existing().vendorId && incoming().amount == existing().amount &&
         incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time &&
@@ -504,7 +500,7 @@ service cloud.firestore {
       allow list: if true;
       allow create: if isAdmin() && isValidId(helperId) && isValidProjectHelper(incoming()) &&
         incoming().createdAt == request.time && incoming().updatedAt == request.time;
-      allow update: if isVerifiedUser() && isValidId(helperId) && isValidProjectHelper(incoming()) &&
+      allow update: if isSignedIn() && isValidId(helperId) && isValidProjectHelper(incoming()) &&
         incoming().id == existing().id && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time && (
           isAdmin() ||
           (existing().ownerUid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['specialty', 'bio', 'photo', 'baseFee', 'unlockFee', 'updatedAt']))
@@ -513,7 +509,7 @@ service cloud.firestore {
 
       // Pillar 6: Protected direct phone/whatsapp/email unlocked ONLY after Admin confirms payment
       match /private/{docId} {
-        allow get: if isVerifiedUser() && isValidId(helperId) && isValidId(docId) && (
+        allow get: if isSignedIn() && isValidId(helperId) && isValidId(docId) && (
           isAdmin() ||
           get(/databases/$(database)/documents/project_helpers/$(helperId)).data.ownerUid == request.auth.uid ||
           (
@@ -531,14 +527,14 @@ service cloud.firestore {
       match /reviews/{reviewId} {
         allow get: if isValidId(helperId) && isValidId(reviewId);
         allow list: if isValidId(helperId);
-        allow create: if isVerifiedUser() && isValidId(helperId) && isValidId(reviewId) &&
+        allow create: if isSignedIn() && isValidId(helperId) && isValidId(reviewId) &&
           isValidPublicReview(incoming()) &&
           incoming().targetId == helperId &&
           incoming().authorUid == request.auth.uid &&
           incoming().createdAt == request.time &&
           exists(/databases/$(database)/documents/project_helpers/$(helperId));
         allow update: if false;
-        allow delete: if isVerifiedUser() && isValidId(helperId) && isValidId(reviewId) && (
+        allow delete: if isSignedIn() && isValidId(helperId) && isValidId(reviewId) && (
           isAdmin() || existing().authorUid == request.auth.uid
         );
       }
@@ -546,20 +542,20 @@ service cloud.firestore {
 
     // Helper Unlock Payment Submissions (Pending -> Confirmed by Project Helper Admin)
     match /helper_unlocks/{unlockId} {
-      allow get: if isVerifiedUser() && isValidUnlockId(unlockId) && (
+      allow get: if isSignedIn() && isValidUnlockId(unlockId) && (
         isAdmin() || existing().studentUid == request.auth.uid
       );
-      allow list: if isVerifiedUser() && (
+      allow list: if isSignedIn() && (
         isSuperAdmin() || resource.data.studentUid == request.auth.uid
       );
-      allow create: if isVerifiedUser() && isValidUnlockId(unlockId) && isValidHelperUnlock(incoming()) &&
+      allow create: if isSignedIn() && isValidUnlockId(unlockId) && isValidHelperUnlock(incoming()) &&
         unlockId == request.auth.uid + '__' + incoming().helperId &&
         incoming().studentUid == request.auth.uid &&
         incoming().status == 'pending_confirmation' &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time &&
         exists(/databases/$(database)/documents/project_helpers/$(incoming().helperId));
-      allow update: if isVerifiedUser() && isValidUnlockId(unlockId) && isValidHelperUnlock(incoming()) &&
+      allow update: if isSignedIn() && isValidUnlockId(unlockId) && isValidHelperUnlock(incoming()) &&
         incoming().id == existing().id && incoming().studentUid == existing().studentUid &&
         incoming().helperId == existing().helperId && incoming().amount == existing().amount &&
         incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time && (
@@ -580,7 +576,7 @@ service cloud.firestore {
       allow list: if true;
       allow create: if isAdmin() && isValidId(scoutId) && isValidCampusScout(incoming()) &&
         incoming().createdAt == request.time && incoming().updatedAt == request.time;
-      allow update: if isVerifiedUser() && isValidId(scoutId) && isValidCampusScout(incoming()) &&
+      allow update: if isSignedIn() && isValidId(scoutId) && isValidCampusScout(incoming()) &&
         incoming().id == existing().id && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time && (
           isAdmin() ||
           (existing().ownerUid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['bio', 'specialty', 'photo', 'baseFee', 'unlockFee', 'updatedAt']))
@@ -589,7 +585,7 @@ service cloud.firestore {
 
       // Protected direct phone/WhatsApp unlocked ONLY after Scouts Admin confirms payment
       match /private/{docId} {
-        allow get: if isVerifiedUser() && isValidId(scoutId) && isValidId(docId) && (
+        allow get: if isSignedIn() && isValidId(scoutId) && isValidId(docId) && (
           isAdmin() ||
           get(/databases/$(database)/documents/scouts/$(scoutId)).data.ownerUid == request.auth.uid ||
           (
@@ -607,24 +603,24 @@ service cloud.firestore {
       match /reviews/{reviewId} {
         allow get: if isValidId(scoutId) && isValidId(reviewId);
         allow list: if isValidId(scoutId);
-        allow create: if isVerifiedUser() && isValidId(scoutId) && isValidId(reviewId) &&
+        allow create: if isSignedIn() && isValidId(scoutId) && isValidId(reviewId) &&
           isValidPublicReview(incoming()) &&
           incoming().targetId == scoutId &&
           incoming().authorUid == request.auth.uid &&
           incoming().createdAt == request.time &&
           exists(/databases/$(database)/documents/scouts/$(scoutId));
         allow update: if false;
-        allow delete: if isVerifiedUser() && isValidId(scoutId) && isValidId(reviewId) && (
+        allow delete: if isSignedIn() && isValidId(scoutId) && isValidId(reviewId) && (
           isAdmin() || existing().authorUid == request.auth.uid
         );
       }
 
       // Scout Payout & Earnings Ledger
       match /ledger/{entryId} {
-        allow get: if isVerifiedUser() && isValidId(scoutId) && isValidId(entryId) && (
+        allow get: if isSignedIn() && isValidId(scoutId) && isValidId(entryId) && (
           isAdmin() || get(/databases/$(database)/documents/scouts/$(scoutId)).data.ownerUid == request.auth.uid
         );
-        allow list: if isVerifiedUser() && isValidId(scoutId) && isSuperAdmin();
+        allow list: if isSignedIn() && isValidId(scoutId) && isSuperAdmin();
         allow create: if isAdmin() && isValidId(scoutId) && isValidId(entryId) &&
           isValidScoutLedgerEntry(incoming()) &&
           incoming().scoutId == scoutId &&
@@ -636,20 +632,20 @@ service cloud.firestore {
 
     // Scout Unlock Payment Submissions (Pending -> Confirmed by Scouts Admin)
     match /scout_unlocks/{unlockId} {
-      allow get: if isVerifiedUser() && isValidUnlockId(unlockId) && (
+      allow get: if isSignedIn() && isValidUnlockId(unlockId) && (
         isAdmin() || existing().studentUid == request.auth.uid
       );
-      allow list: if isVerifiedUser() && (
+      allow list: if isSignedIn() && (
         isSuperAdmin() || resource.data.studentUid == request.auth.uid
       );
-      allow create: if isVerifiedUser() && isValidUnlockId(unlockId) && isValidScoutUnlock(incoming()) &&
+      allow create: if isSignedIn() && isValidUnlockId(unlockId) && isValidScoutUnlock(incoming()) &&
         unlockId == request.auth.uid + '__' + incoming().scoutId &&
         incoming().studentUid == request.auth.uid &&
         incoming().status == 'pending_confirmation' &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time &&
         exists(/databases/$(database)/documents/scouts/$(incoming().scoutId));
-      allow update: if isVerifiedUser() && isValidUnlockId(unlockId) && isValidScoutUnlock(incoming()) &&
+      allow update: if isSignedIn() && isValidUnlockId(unlockId) && isValidScoutUnlock(incoming()) &&
         incoming().id == existing().id && incoming().studentUid == existing().studentUid &&
         incoming().scoutId == existing().scoutId && incoming().amount == existing().amount &&
         incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time && (
@@ -666,18 +662,18 @@ service cloud.firestore {
 
     // Fresher Clearance Bookings (Pending -> Confirmed & Assigned by Scouts Admin)
     match /scout_bookings/{bookingId} {
-      allow get: if isVerifiedUser() && isValidId(bookingId) && (
+      allow get: if isSignedIn() && isValidId(bookingId) && (
         isAdmin() || existing().fresherUid == request.auth.uid || existing().assignedScoutOwnerUid == request.auth.uid
       );
-      allow list: if isVerifiedUser() && (
+      allow list: if isSignedIn() && (
         isSuperAdmin() || resource.data.fresherUid == request.auth.uid || resource.data.assignedScoutOwnerUid == request.auth.uid
       );
-      allow create: if isVerifiedUser() && isValidId(bookingId) && isValidScoutBooking(incoming()) &&
+      allow create: if isSignedIn() && isValidId(bookingId) && isValidScoutBooking(incoming()) &&
         incoming().fresherUid == request.auth.uid &&
         ((incoming().paymentStatus == 'pending_confirmation' && incoming().status == 'pending_confirmation') || isSuperAdmin()) &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time;
-      allow update: if isVerifiedUser() && isValidId(bookingId) && isValidScoutBooking(incoming()) &&
+      allow update: if isSignedIn() && isValidId(bookingId) && isValidScoutBooking(incoming()) &&
         incoming().id == existing().id && incoming().fresherUid == existing().fresherUid &&
         incoming().amount == existing().amount && incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time && (
@@ -694,13 +690,13 @@ service cloud.firestore {
 
     // Partner Accounts (Credentials & Balances Protected)
     match /partner_accounts/{accountId} {
-      allow get: if isVerifiedUser() && isValidId(accountId) && (isAdmin() || existing().ownerUid == request.auth.uid);
-      allow list: if isVerifiedUser() && (isSuperAdmin() || resource.data.ownerUid == request.auth.uid);
+      allow get: if isSignedIn() && isValidId(accountId) && (isAdmin() || existing().ownerUid == request.auth.uid);
+      allow list: if isSignedIn() && (isSuperAdmin() || resource.data.ownerUid == request.auth.uid);
       allow create: if isAdmin() && isValidId(accountId) && isValidPartnerAccount(incoming()) &&
         incoming().createdAt == request.time && incoming().updatedAt == request.time && (
           isSuperAdmin() || (!(incoming().role in ['vendor_admin', 'scout_admin', 'project_helper_admin']) && incoming().role != 'super_admin')
         );
-      allow update: if isVerifiedUser() && isValidId(accountId) && isValidPartnerAccount(incoming()) &&
+      allow update: if isSignedIn() && isValidId(accountId) && isValidPartnerAccount(incoming()) &&
         incoming().id == existing().id && incoming().role == existing().role &&
         incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time && (
           isSuperAdmin() ||
@@ -712,7 +708,7 @@ service cloud.firestore {
 
     // Partner Auth Credential Lookup (Zero List Enumeration)
     match /partner_auth/{authKey} {
-      allow get: if isVerifiedUser() && isValidId(authKey);
+      allow get: if isSignedIn() && isValidId(authKey);
       allow list: if isSuperAdmin();
       allow create, update: if isValidId(authKey) && isValidPartnerAuthLookup(incoming()) &&
         incoming().updatedAt == request.time && (
@@ -727,14 +723,14 @@ service cloud.firestore {
 
     // Service Form Submissions (STS, Project Work, Student Jobs, Custom Market Orders, Inquiries)
     match /service_submissions/{subId} {
-      allow get: if isVerifiedUser() && isValidId(subId) && (isAdmin() || existing().submitterUid == request.auth.uid);
-      allow list: if isVerifiedUser() && (isSuperAdmin() || resource.data.submitterUid == request.auth.uid);
-      allow create: if isVerifiedUser() && isValidId(subId) && isValidServiceSubmission(incoming()) &&
+      allow get: if isSignedIn() && isValidId(subId) && (isAdmin() || existing().submitterUid == request.auth.uid);
+      allow list: if isSignedIn() && (isSuperAdmin() || resource.data.submitterUid == request.auth.uid);
+      allow create: if isSignedIn() && isValidId(subId) && isValidServiceSubmission(incoming()) &&
         incoming().submitterUid == request.auth.uid &&
         incoming().status == 'pending_review' &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time;
-      allow update: if isVerifiedUser() && isValidId(subId) && isValidServiceSubmission(incoming()) &&
+      allow update: if isSignedIn() && isValidId(subId) && isValidServiceSubmission(incoming()) &&
         incoming().id == existing().id && incoming().submitterUid == existing().submitterUid &&
         incoming().serviceType == existing().serviceType && incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time &&
