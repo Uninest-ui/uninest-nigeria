@@ -24,6 +24,9 @@
 10. **Denial-of-Wallet Mega String**: Reviewer submits a 5,000-character review text on `/project_helpers/helper-1/reviews/rev-huge` -> Rejected by `text.size() <= 1000`.
 11. **Timestamp Manipulation**: User creates a submission with `{ createdAt: "2020-01-01" }` or backdated client timestamp -> Rejected by `incoming().createdAt == request.time`.
 12. **Credential Table Enumeration**: Non-admin attempts `list` query on `/partner_auth` to scrape partner login hashes -> Rejected by `allow list: if isSuperAdmin()`.
+13. **Non-Super-Admin Rotating Department Admin Password**: Department admin attempts to update a `vendor_admin`/`scout_admin`/`project_helper_admin` credential -> Rejected by strict department-role isolation on `/partner_accounts` and `/partner_auth`.
+14. **Partner Session Role Escalation**: User attempts to write `/partner_sessions/{uid}` claiming `vendor_admin` or `super_admin` without a matching `/partner_auth/{authKey}` proof -> Rejected because `isValidPartnerSession()` blocks `super_admin` and requires verified `exists()` + `get()` agreement on `accountId`, `role`, and `helperId`.
 
 ## 3. Test Runner
-See `/firestore.rules.test.ts` verifying all 12 Dirty Dozen payloads return `PERMISSION_DENIED` while legitimate public browsing, student submissions, and responsible-admin confirmations succeed.
+See `/firestore.rules.test.ts` verifying all Dirty Dozen & PartnerSession security invariants return `PERMISSION_DENIED` while legitimate public browsing, student submissions, verified partner sessions, and responsible-admin confirmations succeed.
+

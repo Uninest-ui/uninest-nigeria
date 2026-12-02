@@ -32,8 +32,39 @@ service cloud.firestore {
       return isSignedIn() && (request.auth.token.email == 'amaechihellis@gmail.com' || request.auth.token.email == 'gospelamaechi18@gmail.com') && (request.auth.token.email_verified == true || request.auth.token.firebase.sign_in_provider == 'password');
     }
 
+    function isPartnerSessionAdmin() {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/partner_sessions/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/partner_sessions/$(request.auth.uid)).data.role in ['vendor_admin', 'scout_admin', 'project_helper_admin'];
+    }
+
+    // NOTE: isAdmin() uses get()/exists() so it is ONLY called in get/create/update/delete, NEVER in allow list!
     function isAdmin() {
-      return isSuperAdmin() || (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+      return isSuperAdmin() ||
+        (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid))) ||
+        isPartnerSessionAdmin();
+    }
+
+    function isPartnerOwner(targetId) {
+      return isSignedIn() &&
+        isValidId(targetId) &&
+        exists(/databases/$(database)/documents/partner_sessions/$(request.auth.uid)) && (
+          get(/databases/$(database)/documents/partner_sessions/$(request.auth.uid)).data.accountId == targetId ||
+          get(/databases/$(database)/documents/partner_sessions/$(request.auth.uid)).data.helperId == targetId
+        );
+    }
+
+    function canManagePartnerRole(targetRole) {
+      return isSuperAdmin() || (
+        isSignedIn() && (
+          (exists(/databases/$(database)/documents/admins/$(request.auth.uid)) && !(targetRole in ['super_admin', 'vendor_admin', 'scout_admin', 'project_helper_admin'])) ||
+          (exists(/databases/$(database)/documents/partner_sessions/$(request.auth.uid)) && (
+            (get(/databases/$(database)/documents/partner_sessions/$(request.auth.uid)).data.role == 'vendor_admin' && targetRole == 'vendor') ||
+            (get(/databases/$(database)/documents/partner_sessions/$(request.auth.uid)).data.role == 'scout_admin' && targetRole == 'scout') ||
+            (get(/databases/$(database)/documents/partner_sessions/$(request.auth.uid)).data.role == 'project_helper_admin' && targetRole == 'project_helper')
+          ))
+        )
+      );
     }
 
     function isValidId(id) {
@@ -349,6 +380,18 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function isValidPartnerSession(data) {
+      return data.keys().hasAll(['uid', 'accountId', 'role', 'authKey', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'accountId', 'role', 'helperId', 'authKey', 'createdAt']) &&
+        isValidId(data.uid) &&
+        isValidId(data.accountId) &&
+        data.role in ['vendor_admin', 'scout_admin', 'project_helper_admin', 'vendor', 'project_helper', 'scout'] &&
+        (!('helperId' in data) || isValidString(data.helperId, 0, 128)) &&
+        isValidId(data.authKey) &&
+        data.authKey.size() >= 16 &&
+        data.createdAt is timestamp;
+    }
+
     function isValidServiceSubmission(data) {
       return data.keys().hasAll(['id', 'submitterUid', 'serviceType', 'assignedAdminRole', 'studentName', 'phone', 'school', 'summary', 'status', 'createdDateLabel', 'createdAt', 'updatedAt']) &&
         data.keys().hasOnly(['id', 'submitterUid', 'serviceType', 'assignedAdminRole', 'studentName', 'phone', 'school', 'departmentOrLevel', 'summary', 'status', 'createdDateLabel', 'createdAt', 'updatedAt']) &&
@@ -368,6 +411,21 @@ service cloud.firestore {
     }
 
     // ---------------- COLLECTION RULES ----------------
+
+    // Verified Partner & Department Admin Login Sessions
+    match /partner_sessions/{sessionUid} {
+      allow get: if isSignedIn() && isValidId(sessionUid) && (request.auth.uid == sessionUid || isSuperAdmin());
+      allow list: if isSuperAdmin();
+      allow create, update: if isSignedIn() && isValidId(sessionUid) && sessionUid == request.auth.uid &&
+        isValidPartnerSession(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        exists(/databases/$(database)/documents/partner_auth/$(incoming().authKey)) &&
+        get(/databases/$(database)/documents/partner_auth/$(incoming().authKey)).data.accountId == incoming().accountId &&
+        get(/databases/$(database)/documents/partner_auth/$(incoming().authKey)).data.role == incoming().role &&
+        (incoming().role != 'project_helper' || get(/databases/$(database)/documents/partner_auth/$(incoming().authKey)).data.helperId == incoming().helperId);
+      allow delete: if isSignedIn() && isValidId(sessionUid) && (request.auth.uid == sessionUid || isSuperAdmin());
+    }
 
     // Admins Registry
     match /admins/{adminId} {
@@ -398,7 +456,8 @@ service cloud.firestore {
       allow update: if isSignedIn() && isValidId(vendorId) && isValidVendor(incoming()) &&
         incoming().id == existing().id && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time && (
           isAdmin() ||
-          (existing().ownerUid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['shopTagline', 'avatar', 'location', 'updatedAt']))
+          ((existing().ownerUid == request.auth.uid || isPartnerOwner(vendorId)) && incoming().diff(existing()).affectedKeys().hasOnly(['shopTagline', 'avatar', 'location', 'updatedAt'])) ||
+          (isPartnerOwner(vendorId) && incoming().diff(existing()).affectedKeys().hasOnly(['ownerUid', 'updatedAt']) && incoming().ownerUid == request.auth.uid)
         );
       allow delete: if isAdmin() && isValidId(vendorId);
     }
@@ -411,22 +470,23 @@ service cloud.firestore {
         incoming().createdAt == request.time && incoming().updatedAt == request.time &&
         exists(/databases/$(database)/documents/vendors/$(incoming().vendorId)) && (
           isAdmin() ||
-          get(/databases/$(database)/documents/vendors/$(incoming().vendorId)).data.ownerUid == request.auth.uid
+          get(/databases/$(database)/documents/vendors/$(incoming().vendorId)).data.ownerUid == request.auth.uid ||
+          isPartnerOwner(incoming().vendorId)
         );
       allow update: if isSignedIn() && isValidId(productId) && isValidProduct(incoming()) &&
         incoming().id == existing().id && incoming().vendorId == existing().vendorId && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time && (
           isAdmin() ||
-          (existing().vendorOwnerUid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'vendorPrice', 'price', 'image', 'description', 'status', 'updatedAt']))
+          ((existing().vendorOwnerUid == request.auth.uid || isPartnerOwner(existing().vendorId)) && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'vendorPrice', 'price', 'image', 'description', 'status', 'updatedAt']))
         );
       allow delete: if isSignedIn() && isValidId(productId) && (
-        isAdmin() || existing().vendorOwnerUid == request.auth.uid
+        isAdmin() || existing().vendorOwnerUid == request.auth.uid || isPartnerOwner(existing().vendorId)
       );
     }
 
     // Marketplace Orders (Customer PII Protected + Admin Confirmation Gate)
     match /orders/{orderId} {
       allow get: if isSignedIn() && isValidId(orderId) && (
-        isAdmin() || existing().buyerUid == request.auth.uid || existing().vendorOwnerUid == request.auth.uid
+        isAdmin() || existing().buyerUid == request.auth.uid || existing().vendorOwnerUid == request.auth.uid || isPartnerOwner(existing().vendorId)
       );
       allow list: if isSignedIn() && (
         isSuperAdmin() || resource.data.buyerUid == request.auth.uid || resource.data.vendorOwnerUid == request.auth.uid
@@ -452,7 +512,7 @@ service cloud.firestore {
 
     // Top Vendor Placement Boost Requests (Admin Confirmation Gate)
     match /featured_requests/{reqId} {
-      allow get: if isSignedIn() && isValidId(reqId) && (isAdmin() || existing().requesterUid == request.auth.uid);
+      allow get: if isSignedIn() && isValidId(reqId) && (isAdmin() || existing().requesterUid == request.auth.uid || isPartnerOwner(existing().vendorId));
       allow list: if isSignedIn() && (isSuperAdmin() || resource.data.requesterUid == request.auth.uid);
       allow create: if isSignedIn() && isValidId(reqId) && isValidFeaturedRequest(incoming()) &&
         incoming().requesterUid == request.auth.uid &&
@@ -460,7 +520,7 @@ service cloud.firestore {
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time &&
         exists(/databases/$(database)/documents/vendors/$(incoming().vendorId)) && (
-          isAdmin() || get(/databases/$(database)/documents/vendors/$(incoming().vendorId)).data.ownerUid == request.auth.uid
+          isAdmin() || get(/databases/$(database)/documents/vendors/$(incoming().vendorId)).data.ownerUid == request.auth.uid || isPartnerOwner(incoming().vendorId)
         );
       allow update: if isSignedIn() && isValidId(reqId) && isValidFeaturedRequest(incoming()) &&
         incoming().id == existing().id && incoming().requesterUid == existing().requesterUid &&
@@ -474,7 +534,7 @@ service cloud.firestore {
 
     // Vendor Withdrawals (PII/Bank Info Protected)
     match /withdrawals/{withdrawalId} {
-      allow get: if isSignedIn() && isValidId(withdrawalId) && (isAdmin() || existing().requesterUid == request.auth.uid);
+      allow get: if isSignedIn() && isValidId(withdrawalId) && (isAdmin() || existing().requesterUid == request.auth.uid || isPartnerOwner(existing().vendorId));
       allow list: if isSignedIn() && (isSuperAdmin() || resource.data.requesterUid == request.auth.uid);
       allow create: if isSignedIn() && isValidId(withdrawalId) && isValidWithdrawal(incoming()) &&
         incoming().requesterUid == request.auth.uid &&
@@ -482,7 +542,7 @@ service cloud.firestore {
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time &&
         exists(/databases/$(database)/documents/vendors/$(incoming().vendorId)) && (
-          isAdmin() || get(/databases/$(database)/documents/vendors/$(incoming().vendorId)).data.ownerUid == request.auth.uid
+          isAdmin() || get(/databases/$(database)/documents/vendors/$(incoming().vendorId)).data.ownerUid == request.auth.uid || isPartnerOwner(incoming().vendorId)
         );
       allow update: if isSignedIn() && isValidId(withdrawalId) && isValidWithdrawal(incoming()) &&
         incoming().id == existing().id && incoming().requesterUid == existing().requesterUid &&
@@ -503,7 +563,8 @@ service cloud.firestore {
       allow update: if isSignedIn() && isValidId(helperId) && isValidProjectHelper(incoming()) &&
         incoming().id == existing().id && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time && (
           isAdmin() ||
-          (existing().ownerUid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['specialty', 'bio', 'photo', 'baseFee', 'unlockFee', 'updatedAt']))
+          ((existing().ownerUid == request.auth.uid || isPartnerOwner(helperId)) && incoming().diff(existing()).affectedKeys().hasOnly(['specialty', 'bio', 'photo', 'baseFee', 'unlockFee', 'updatedAt'])) ||
+          (isPartnerOwner(helperId) && incoming().diff(existing()).affectedKeys().hasOnly(['ownerUid', 'updatedAt']) && incoming().ownerUid == request.auth.uid)
         );
       allow delete: if isAdmin() && isValidId(helperId);
 
@@ -512,6 +573,7 @@ service cloud.firestore {
         allow get: if isSignedIn() && isValidId(helperId) && isValidId(docId) && (
           isAdmin() ||
           get(/databases/$(database)/documents/project_helpers/$(helperId)).data.ownerUid == request.auth.uid ||
+          isPartnerOwner(helperId) ||
           (
             exists(/databases/$(database)/documents/helper_unlocks/$(request.auth.uid + '__' + helperId)) &&
             get(/databases/$(database)/documents/helper_unlocks/$(request.auth.uid + '__' + helperId)).data.status == 'confirmed'
@@ -579,7 +641,8 @@ service cloud.firestore {
       allow update: if isSignedIn() && isValidId(scoutId) && isValidCampusScout(incoming()) &&
         incoming().id == existing().id && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time && (
           isAdmin() ||
-          (existing().ownerUid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['bio', 'specialty', 'photo', 'baseFee', 'unlockFee', 'updatedAt']))
+          ((existing().ownerUid == request.auth.uid || isPartnerOwner(scoutId)) && incoming().diff(existing()).affectedKeys().hasOnly(['bio', 'specialty', 'photo', 'baseFee', 'unlockFee', 'updatedAt'])) ||
+          (isPartnerOwner(scoutId) && incoming().diff(existing()).affectedKeys().hasOnly(['ownerUid', 'updatedAt']) && incoming().ownerUid == request.auth.uid)
         );
       allow delete: if isAdmin() && isValidId(scoutId);
 
@@ -588,6 +651,7 @@ service cloud.firestore {
         allow get: if isSignedIn() && isValidId(scoutId) && isValidId(docId) && (
           isAdmin() ||
           get(/databases/$(database)/documents/scouts/$(scoutId)).data.ownerUid == request.auth.uid ||
+          isPartnerOwner(scoutId) ||
           (
             exists(/databases/$(database)/documents/scout_unlocks/$(request.auth.uid + '__' + scoutId)) &&
             get(/databases/$(database)/documents/scout_unlocks/$(request.auth.uid + '__' + scoutId)).data.status == 'confirmed'
@@ -618,7 +682,7 @@ service cloud.firestore {
       // Scout Payout & Earnings Ledger
       match /ledger/{entryId} {
         allow get: if isSignedIn() && isValidId(scoutId) && isValidId(entryId) && (
-          isAdmin() || get(/databases/$(database)/documents/scouts/$(scoutId)).data.ownerUid == request.auth.uid
+          isAdmin() || get(/databases/$(database)/documents/scouts/$(scoutId)).data.ownerUid == request.auth.uid || isPartnerOwner(scoutId)
         );
         allow list: if isSignedIn() && isValidId(scoutId) && isSuperAdmin();
         allow create: if isAdmin() && isValidId(scoutId) && isValidId(entryId) &&
@@ -663,7 +727,7 @@ service cloud.firestore {
     // Fresher Clearance Bookings (Pending -> Confirmed & Assigned by Scouts Admin)
     match /scout_bookings/{bookingId} {
       allow get: if isSignedIn() && isValidId(bookingId) && (
-        isAdmin() || existing().fresherUid == request.auth.uid || existing().assignedScoutOwnerUid == request.auth.uid
+        isAdmin() || existing().fresherUid == request.auth.uid || existing().assignedScoutOwnerUid == request.auth.uid || isPartnerOwner(existing().assignedScoutId)
       );
       allow list: if isSignedIn() && (
         isSuperAdmin() || resource.data.fresherUid == request.auth.uid || resource.data.assignedScoutOwnerUid == request.auth.uid
@@ -680,7 +744,7 @@ service cloud.firestore {
           (isAdmin() && !(existing().status in ['completed', 'rejected']) &&
             incoming().diff(existing()).affectedKeys().hasOnly(['paymentStatus', 'status', 'assignedScoutId', 'assignedScoutOwnerUid', 'updatedAt'])) ||
           (isSuperAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['paymentStatus', 'status', 'assignedScoutId', 'assignedScoutOwnerUid', 'updatedAt'])) ||
-          (existing().assignedScoutOwnerUid == request.auth.uid &&
+          ((existing().assignedScoutOwnerUid == request.auth.uid || isPartnerOwner(existing().assignedScoutId)) &&
             existing().paymentStatus == 'confirmed' && existing().status == 'assigned' &&
             incoming().status == 'completed' &&
             incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
@@ -690,22 +754,32 @@ service cloud.firestore {
 
     // Partner Accounts (Credentials & Balances Protected)
     match /partner_accounts/{accountId} {
-      allow get: if isSignedIn() && isValidId(accountId) && (isAdmin() || existing().ownerUid == request.auth.uid);
+      allow get: if isSignedIn() && isValidId(accountId) && (isAdmin() || existing().ownerUid == request.auth.uid || isPartnerOwner(accountId));
       allow list: if isSignedIn() && (isSuperAdmin() || resource.data.ownerUid == request.auth.uid);
       allow create: if isAdmin() && isValidId(accountId) && isValidPartnerAccount(incoming()) &&
         incoming().createdAt == request.time && incoming().updatedAt == request.time && (
-          isSuperAdmin() || (!(incoming().role in ['vendor_admin', 'scout_admin', 'project_helper_admin']) && incoming().role != 'super_admin')
+          isSuperAdmin() || (
+            !(incoming().role in ['vendor_admin', 'scout_admin', 'project_helper_admin']) &&
+            incoming().role != 'super_admin' &&
+            canManagePartnerRole(incoming().role)
+          )
         );
       allow update: if isSignedIn() && isValidId(accountId) && isValidPartnerAccount(incoming()) &&
         incoming().id == existing().id && incoming().role == existing().role &&
         incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time && (
           isSuperAdmin() ||
-          (isAdmin() && !(existing().role in ['vendor_admin', 'scout_admin', 'project_helper_admin']) && existing().role != 'super_admin') ||
-          (existing().ownerUid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['avatar', 'name', 'location', 'university', 'updatedAt']))
+          (isAdmin() && !(existing().role in ['vendor_admin', 'scout_admin', 'project_helper_admin']) && existing().role != 'super_admin' && canManagePartnerRole(existing().role)) ||
+          (
+            (existing().ownerUid == request.auth.uid || isPartnerOwner(accountId)) &&
+            (
+              incoming().diff(existing()).affectedKeys().hasOnly(['avatar', 'name', 'location', 'university', 'updatedAt']) ||
+              (incoming().diff(existing()).affectedKeys().hasOnly(['ownerUid', 'updatedAt']) && incoming().ownerUid == request.auth.uid)
+            )
+          )
         );
-      allow delete: if isValidId(accountId) && (
+      allow delete: if isSignedIn() && isValidId(accountId) && (
         isSuperAdmin() ||
-        (isAdmin() && !(existing().role in ['vendor_admin', 'scout_admin', 'project_helper_admin']) && existing().role != 'super_admin')
+        (isAdmin() && !(existing().role in ['vendor_admin', 'scout_admin', 'project_helper_admin']) && existing().role != 'super_admin' && canManagePartnerRole(existing().role))
       );
     }
 
@@ -713,14 +787,14 @@ service cloud.firestore {
     match /partner_auth/{authKey} {
       allow get: if isSignedIn() && isValidId(authKey);
       allow list: if isSuperAdmin();
-      allow create, update: if isValidId(authKey) && isValidPartnerAuthLookup(incoming()) &&
+      allow create, update: if isSignedIn() && isValidId(authKey) && isValidPartnerAuthLookup(incoming()) &&
         incoming().updatedAt == request.time && (
           isSuperAdmin() ||
-          (isAdmin() && !(incoming().role in ['vendor_admin', 'scout_admin', 'project_helper_admin']) && incoming().role != 'super_admin')
+          (isAdmin() && !(incoming().role in ['vendor_admin', 'scout_admin', 'project_helper_admin']) && incoming().role != 'super_admin' && canManagePartnerRole(incoming().role))
         );
-      allow delete: if isValidId(authKey) && (
+      allow delete: if isSignedIn() && isValidId(authKey) && (
         isSuperAdmin() ||
-        (isAdmin() && !(existing().role in ['vendor_admin', 'scout_admin', 'project_helper_admin']) && existing().role != 'super_admin')
+        (isAdmin() && !(existing().role in ['vendor_admin', 'scout_admin', 'project_helper_admin']) && existing().role != 'super_admin' && canManagePartnerRole(existing().role))
       );
     }
 

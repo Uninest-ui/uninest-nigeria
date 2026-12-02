@@ -102,6 +102,14 @@ async function sha256Hex(input: string): Promise<string> {
   return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16).padStart(16, '0');
 }
 
+export interface PartnerSessionInfo {
+  uid: string;
+  accountId: string;
+  role: string;
+  helperId?: string;
+  authKey?: string;
+}
+
 export interface UniNestCloudSnapshot {
   connected: boolean;
   authReady: boolean;
@@ -112,6 +120,7 @@ export interface UniNestCloudSnapshot {
     emailVerified: boolean;
     isAdmin: boolean;
   } | null;
+  partnerSession: PartnerSessionInfo | null;
   vendors: Record<string, any>[];
   products: Record<string, any>[];
   projectHelpers: Record<string, any>[];
@@ -145,6 +154,7 @@ class UniNestFirebaseEngine {
     connected: false,
     authReady: false,
     user: null,
+    partnerSession: null,
     vendors: [],
     products: [],
     projectHelpers: [],
@@ -195,6 +205,7 @@ class UniNestFirebaseEngine {
       this.clearAuthListeners();
       if (!fbUser) {
         this.snapshot.user = null;
+        this.snapshot.partnerSession = null;
         this.snapshot.helperContacts = {};
         this.snapshot.scoutContacts = {};
         this.snapshot.orders = [];
@@ -218,10 +229,37 @@ class UniNestFirebaseEngine {
         emailVerified: Boolean(fbUser.emailVerified),
         isAdmin,
       };
+      this.snapshot.partnerSession = await this.readPartnerSession(fbUser.uid);
       this.snapshot.authReady = true;
       this.attachAuthenticatedListeners(fbUser.uid, isAdmin);
+      if (this.snapshot.partnerSession && !isAdmin) {
+        const ps = this.snapshot.partnerSession;
+        if (['vendor_admin', 'scout_admin', 'project_helper_admin'].includes(ps.role)) {
+          void this.hydrateDeptAdminAccounts(ps.role);
+        } else if (ps.accountId) {
+          void this.fetchPartnerAccount(ps.accountId);
+        }
+      }
       this.emit();
     });
+  }
+
+  private async readPartnerSession(uid: string): Promise<PartnerSessionInfo | null> {
+    try {
+      const snap = await getDoc(doc(db, 'partner_sessions', uid));
+      if (!snap.exists()) return null;
+      const d = snap.data() || {};
+      if (!d.accountId || !d.role) return null;
+      return {
+        uid: String(d.uid || uid),
+        accountId: String(d.accountId),
+        role: String(d.role),
+        helperId: d.helperId ? String(d.helperId) : '',
+        authKey: d.authKey ? String(d.authKey) : '',
+      };
+    } catch {
+      return null;
+    }
   }
 
   private async checkIsAdmin(fbUser: User): Promise<boolean> {
@@ -253,6 +291,9 @@ class UniNestFirebaseEngine {
         (snap) => {
           this.snapshot.connected = true;
           this.snapshot.vendors = snap.docs.map((d) => ({ ...d.data(), id: d.id }));
+          if (this.snapshot.partnerSession?.role === 'vendor_admin' && !this.snapshot.user?.isAdmin) {
+            void this.hydrateDeptAdminAccounts('vendor_admin');
+          }
           this.emit();
         },
         (err) => handleFirestoreError(err, OperationType.LIST, 'vendors')
@@ -278,6 +319,9 @@ class UniNestFirebaseEngine {
           const list = snap.docs.map((d) => ({ ...d.data(), id: d.id }));
           this.snapshot.projectHelpers = list;
           list.forEach((h) => this.listenReviews('helper', h.id));
+          if (this.snapshot.partnerSession?.role === 'project_helper_admin' && !this.snapshot.user?.isAdmin) {
+            void this.hydrateDeptAdminAccounts('project_helper_admin');
+          }
           this.emit();
         },
         (err) => handleFirestoreError(err, OperationType.LIST, 'project_helpers')
@@ -291,6 +335,9 @@ class UniNestFirebaseEngine {
           const list = snap.docs.map((d) => ({ ...d.data(), id: d.id }));
           this.snapshot.scouts = list;
           list.forEach((s) => this.listenReviews('scout', s.id));
+          if (this.snapshot.partnerSession?.role === 'scout_admin' && !this.snapshot.user?.isAdmin) {
+            void this.hydrateDeptAdminAccounts('scout_admin');
+          }
           this.emit();
         },
         (err) => handleFirestoreError(err, OperationType.LIST, 'scouts')
@@ -556,18 +603,20 @@ class UniNestFirebaseEngine {
     );
   }
 
-  public async fetchPrivateContact(kind: 'helper' | 'scout', entityId: string) {
+  public async fetchPrivateContact(kind: 'helper' | 'scout', entityId: string): Promise<Record<string, any> | null> {
     const col = kind === 'helper' ? 'project_helpers' : 'scouts';
     const path = `${col}/${entityId}/private/contact`;
     try {
       const snap = await getDoc(doc(db, col, entityId, 'private', 'contact'));
       if (snap.exists()) {
+        const data = snap.data();
         if (kind === 'helper') {
-          this.snapshot.helperContacts[entityId] = snap.data();
+          this.snapshot.helperContacts[entityId] = data;
         } else {
-          this.snapshot.scoutContacts[entityId] = snap.data();
+          this.snapshot.scoutContacts[entityId] = data;
         }
         this.emit();
+        return data;
       }
     } catch (err) {
       // Expected if user is not yet confirmed for unlock; still report non-permission issues
@@ -576,6 +625,7 @@ class UniNestFirebaseEngine {
         handleFirestoreError(err, OperationType.GET, path);
       }
     }
+    return null;
   }
 
   private async hydrateUserSnapshot(u: User): Promise<void> {
@@ -759,6 +809,7 @@ class UniNestFirebaseEngine {
             batch.update(doc(db, 'partner_accounts', accId), {
               name: clampMinStr(acc.name, 2, strMax('PartnerAccount', 'name', 120), existingAcc.name || 'UniNest Partner'),
               loginName,
+              code,
               location: clampStr(acc.location || existingAcc.location || '', 160),
               university: clampStr(acc.university || existingAcc.university || '', 120),
               helperId: clampStr(acc.helperId || existingAcc.helperId || '', 128),
@@ -770,14 +821,16 @@ class UniNestFirebaseEngine {
           counts.accounts += 1;
         }
 
-        const authLogin = String(acc.role === 'scout_admin' ? loginName : (existingAcc?.loginName || loginName)).trim().toLowerCase();
-        const authCode = String(existingAcc?.code || code).trim();
+        const authLogin = String(loginName || '').trim().toLowerCase();
+        const authCode = String(code || '').trim();
         if (!existingAcc || forceUpdate) {
           const authLogins = acc.role === 'scout_admin'
             ? Array.from(new Set([authLogin, 'scoutadmin', 'scoutsadmin']))
             : [authLogin];
+          const newHashSet = new Set<string>();
           for (const candidateLogin of authLogins) {
             const hash = await sha256Hex(`${candidateLogin}:${authCode}`);
+            newHashSet.add(hash);
             parentOps.push((batch) => {
               batch.set(doc(db, 'partner_auth', hash), {
                 id: hash,
@@ -790,6 +843,19 @@ class UniNestFirebaseEngine {
                 updatedAt: serverTimestamp(),
               });
             });
+          }
+          if (existingAcc && existingAcc.loginName && existingAcc.code) {
+            const prevLogin = String(existingAcc.loginName).trim().toLowerCase();
+            const prevCode = String(existingAcc.code).trim();
+            const prevVariants = acc.role === 'scout_admin'
+              ? Array.from(new Set([prevLogin, 'scoutadmin', 'scoutsadmin']))
+              : [prevLogin];
+            for (const pv of prevVariants) {
+              const oldHash = await sha256Hex(`${pv}:${prevCode}`);
+              if (!newHashSet.has(oldHash)) {
+                parentOps.push((batch) => batch.delete(doc(db, 'partner_auth', oldHash)));
+              }
+            }
           }
         }
 
@@ -1264,12 +1330,256 @@ class UniNestFirebaseEngine {
       const path = `partner_auth/${hash}`;
       try {
         const snap = await getDoc(doc(db, 'partner_auth', hash));
-        if (snap.exists()) return snap.data();
+        if (snap.exists()) return { ...snap.data(), authKey: hash };
       } catch (err) {
         console.warn('Partner credential lookup failed:', path, err);
       }
     }
     return null;
+  }
+
+  private upsertSnapshotPartnerAccount(accData: Record<string, any>) {
+    if (!accData || !accData.id) return;
+    const list = Array.isArray(this.snapshot.partnerAccounts) ? [...this.snapshot.partnerAccounts] : [];
+    const idx = list.findIndex((x) => x.id === accData.id);
+    if (idx >= 0) {
+      list[idx] = { ...list[idx], ...accData };
+    } else {
+      list.push(accData);
+    }
+    this.snapshot.partnerAccounts = list;
+  }
+
+  public async fetchPartnerAccount(accountId: string): Promise<Record<string, any> | null> {
+    if (!auth.currentUser || !accountId) return null;
+    const aid = sanitizeId(accountId);
+    try {
+      const snap = await getDoc(doc(db, 'partner_accounts', aid));
+      if (snap.exists()) {
+        const data = { ...snap.data(), id: snap.id };
+        this.upsertSnapshotPartnerAccount(data);
+        this.emit();
+        return data;
+      }
+    } catch {
+      // Ignore if caller is not permitted to read this account
+    }
+    return null;
+  }
+
+  public async claimPartnerSession(
+    authDoc: Record<string, any>,
+    explicitAuthKey?: string
+  ): Promise<{ session: PartnerSessionInfo | null; account: Record<string, any> | null }> {
+    const u = auth.currentUser || (await signInCustomerAnonymously());
+    if (!u || !authDoc || !authDoc.accountId || !authDoc.role) {
+      return { session: null, account: null };
+    }
+    if (authDoc.role === 'super_admin') {
+      return { session: null, account: null };
+    }
+    const accountId = sanitizeId(authDoc.accountId);
+    const authKey = sanitizeId(explicitAuthKey || authDoc.authKey || authDoc.id);
+    const helperId = clampStr(authDoc.helperId || '', 128);
+    if (!authKey || authKey.length < 16) {
+      return { session: null, account: null };
+    }
+    try {
+      await setDoc(doc(db, 'partner_sessions', u.uid), {
+        uid: u.uid,
+        accountId,
+        role: authDoc.role,
+        helperId,
+        authKey,
+        createdAt: serverTimestamp(),
+      });
+      this.snapshot.partnerSession = {
+        uid: u.uid,
+        accountId,
+        role: String(authDoc.role),
+        helperId,
+        authKey,
+      };
+      this.emit();
+
+      // Claim cross-device ownership for partner entities (best-effort)
+      if (authDoc.role === 'vendor') {
+        await updateDoc(doc(db, 'vendors', accountId), {
+          ownerUid: u.uid,
+          updatedAt: serverTimestamp(),
+        }).catch(() => {});
+        await updateDoc(doc(db, 'partner_accounts', accountId), {
+          ownerUid: u.uid,
+          updatedAt: serverTimestamp(),
+        }).catch(() => {});
+      } else if (authDoc.role === 'scout') {
+        await updateDoc(doc(db, 'scouts', accountId), {
+          ownerUid: u.uid,
+          updatedAt: serverTimestamp(),
+        }).catch(() => {});
+        await updateDoc(doc(db, 'partner_accounts', accountId), {
+          ownerUid: u.uid,
+          updatedAt: serverTimestamp(),
+        }).catch(() => {});
+      } else if (authDoc.role === 'project_helper' && helperId) {
+        await updateDoc(doc(db, 'project_helpers', sanitizeId(helperId)), {
+          ownerUid: u.uid,
+          updatedAt: serverTimestamp(),
+        }).catch(() => {});
+        await updateDoc(doc(db, 'partner_accounts', accountId), {
+          ownerUid: u.uid,
+          updatedAt: serverTimestamp(),
+        }).catch(() => {});
+      }
+
+      const account = await this.fetchPartnerAccount(accountId);
+      if (['vendor_admin', 'scout_admin', 'project_helper_admin'].includes(String(authDoc.role))) {
+        await this.hydrateDeptAdminAccounts(String(authDoc.role));
+      }
+      return { session: this.snapshot.partnerSession, account };
+    } catch (err) {
+      console.warn('Partner session claim deferred:', (err && (err as Error).message) || err);
+      return { session: null, account: null };
+    }
+  }
+
+  public async clearPartnerSession(): Promise<void> {
+    this.snapshot.partnerSession = null;
+    this.emit();
+    if (auth.currentUser) {
+      await deleteDoc(doc(db, 'partner_sessions', auth.currentUser.uid)).catch(() => {});
+    }
+  }
+
+  public async hydrateDeptAdminAccounts(deptRole: string, localAccounts: Record<string, any>[] = []): Promise<void> {
+    if (!auth.currentUser) return;
+    const ids = new Set<string>();
+    if (deptRole === 'vendor_admin') {
+      this.snapshot.vendors.forEach((v) => v?.id && ids.add(sanitizeId(v.id)));
+      localAccounts.filter((a) => a?.role === 'vendor' && a?.id).forEach((a) => ids.add(sanitizeId(a.id)));
+    } else if (deptRole === 'scout_admin') {
+      this.snapshot.scouts.forEach((s) => s?.id && ids.add(sanitizeId(s.id)));
+      localAccounts.filter((a) => a?.role === 'scout' && a?.id).forEach((a) => ids.add(sanitizeId(a.id)));
+      for (const sid of ids) {
+        void this.fetchPrivateContact('scout', sid);
+      }
+    } else if (deptRole === 'project_helper_admin') {
+      localAccounts.filter((a) => a?.role === 'project_helper' && a?.id).forEach((a) => ids.add(sanitizeId(a.id)));
+      this.snapshot.partnerAccounts.filter((a) => a?.role === 'project_helper' && a?.id).forEach((a) => ids.add(sanitizeId(a.id)));
+      this.snapshot.projectHelpers.forEach((h) => {
+        if (!h?.id) return;
+        const hid = String(h.id);
+        void this.fetchPrivateContact('helper', hid);
+        if (hid.startsWith('helper-')) {
+          ids.add(sanitizeId(`ph-${hid.slice(7)}`));
+        } else {
+          ids.add(sanitizeId(`ph-${hid}`));
+        }
+        ids.add(sanitizeId(`acc-${hid}`));
+        ids.add(sanitizeId(`acc-ph-${hid.replace(/^helper-/, '')}`));
+      });
+    }
+
+    const idList = Array.from(ids).filter(Boolean);
+    for (let i = 0; i < idList.length; i += 15) {
+      await Promise.allSettled(
+        idList.slice(i, i + 15).map(async (aid) => {
+          try {
+            const snap = await getDoc(doc(db, 'partner_accounts', aid));
+            if (snap.exists()) {
+              this.upsertSnapshotPartnerAccount({ ...snap.data(), id: snap.id });
+            }
+          } catch {
+            // Skip missing/inaccessible partner account
+          }
+        })
+      );
+    }
+    this.emit();
+  }
+
+  public async syncDeptAccountsToCloud(
+    deptRole: string,
+    siteState: any,
+    deletedIds?: Set<string>
+  ): Promise<number> {
+    if (!auth.currentUser) return 0;
+    const isDeleted = (id: string) => Boolean(deletedIds && deletedIds.has(id));
+    let syncedCount = 0;
+    const accounts = Array.isArray(siteState?.accounts) ? siteState.accounts : [];
+
+    if (deptRole === 'vendor_admin') {
+      const existingVendorIds = new Set(this.snapshot.vendors.map((v) => v.id));
+      const vendors = accounts.filter((a: any) => a?.role === 'vendor' && a?.id && !isDeleted(a.id));
+      for (const v of vendors) {
+        const vid = sanitizeId(v.id);
+        let needsCreate = !existingVendorIds.has(vid);
+        if (!needsCreate) {
+          try {
+            const accSnap = await getDoc(doc(db, 'partner_accounts', vid));
+            needsCreate = !accSnap.exists();
+          } catch {
+            needsCreate = false;
+          }
+        }
+        if (needsCreate && v.loginName && v.code) {
+          await this.addVendor(v);
+          syncedCount += 1;
+        }
+      }
+      const knownVendorIds = new Set([
+        ...this.snapshot.vendors.map((v) => v.id),
+        ...vendors.map((v: any) => v.id),
+      ]);
+      const existingProdIds = new Set(this.snapshot.products.map((p) => p.id));
+      for (const p of siteState?.products || []) {
+        if (!p?.id || isDeleted(p.id) || isDeleted(p.vendorId)) continue;
+        if (!knownVendorIds.has(p.vendorId) || existingProdIds.has(p.id)) continue;
+        await this.addProduct(p).catch(() => {});
+      }
+    } else if (deptRole === 'scout_admin') {
+      const existingScoutIds = new Set(this.snapshot.scouts.map((s) => s.id));
+      const scouts = accounts.filter((a: any) => a?.role === 'scout' && a?.id && !isDeleted(a.id));
+      for (const s of scouts) {
+        const sid = sanitizeId(s.id);
+        let needsCreate = !existingScoutIds.has(sid);
+        if (!needsCreate) {
+          try {
+            const accSnap = await getDoc(doc(db, 'partner_accounts', sid));
+            needsCreate = !accSnap.exists();
+          } catch {
+            needsCreate = false;
+          }
+        }
+        if (needsCreate && s.loginName && s.code) {
+          await this.addCampusScout(s, Array.isArray(s.history) ? s.history[0] : undefined);
+          syncedCount += 1;
+        }
+      }
+    } else if (deptRole === 'project_helper_admin') {
+      const existingHelperIds = new Set(this.snapshot.projectHelpers.map((h) => h.id));
+      const helperAccounts = accounts.filter((a: any) => a?.role === 'project_helper' && a?.id && !isDeleted(a.id));
+      for (const hAcc of helperAccounts) {
+        const hid = sanitizeId(hAcc.helperId || hAcc.id);
+        if (isDeleted(hid)) continue;
+        const hProfile = (siteState?.projectHelpers || []).find((x: any) => x.id === hid);
+        if (!hProfile) continue;
+        let needsCreate = !existingHelperIds.has(hid);
+        if (!needsCreate) {
+          try {
+            const accSnap = await getDoc(doc(db, 'partner_accounts', sanitizeId(hAcc.id)));
+            needsCreate = !accSnap.exists();
+          } catch {
+            needsCreate = false;
+          }
+        }
+        if (needsCreate && hAcc.loginName && hAcc.code) {
+          await this.addProjectHelper(hProfile, hAcc);
+          syncedCount += 1;
+        }
+      }
+    }
+    return syncedCount;
   }
 
   // ---------------- CUSTOMER SUBMISSIONS (ALL ENTER PENDING ADMIN CONFIRMATION) ----------------
@@ -1603,8 +1913,8 @@ class UniNestFirebaseEngine {
         requesterUid: u.uid,
         vendorId: sanitizeId(req.vendorId),
         vendorName: clampStr(req.vendorName, 120, 'Vendor'),
-        plan: clampStr(req.plan, 80, '30-Day Top Vendor'),
-        amount: posNum(req.amount, 2000),
+        plan: '30-Day Top Vendor',
+        amount: 2000,
         method: clampStr(req.method, 80, 'UBA 2150445461 Transfer'),
         paymentRef: clampStr(req.paymentRef || '', 160),
         status: 'pending_confirmation',
@@ -1627,7 +1937,7 @@ class UniNestFirebaseEngine {
       updatedAt: serverTimestamp(),
     });
     if (nextStatus === 'confirmed') {
-      const days = (String(req.plan || '').includes('30-Day') || Number(req.amount || 0) >= 2000) ? 30 : 7;
+      const days = 30;
       const until = new Date(Date.now() + days * 86400000).toLocaleDateString('en-US', {
         day: '2-digit',
         month: 'short',
@@ -1635,13 +1945,13 @@ class UniNestFirebaseEngine {
       });
       batch.update(doc(db, 'vendors', vid), {
         isFeatured: true,
-        featuredPlan: clampStr(req.plan, 80),
+        featuredPlan: '30-Day Top Vendor',
         featuredUntil: until,
         updatedAt: serverTimestamp(),
       });
       if (String(req.method || '').toLowerCase().includes('wallet')) {
         batch.update(doc(db, 'partner_accounts', vid), {
-          balance: increment(-Math.abs(Number(req.amount || 0))),
+          balance: increment(-Math.abs(Number(req.amount || 2000))),
           updatedAt: serverTimestamp(),
         });
       }
@@ -1974,7 +2284,7 @@ class UniNestFirebaseEngine {
       await setDoc(doc(db, 'products', pid), {
         id: pid,
         vendorId: sanitizeId(prod.vendorId),
-        vendorOwnerUid: clampStr(prod.vendorOwnerUid || '', 128),
+        vendorOwnerUid: clampStr(prod.vendorOwnerUid || auth.currentUser.uid, 128),
         title: clampStr(prod.title, 140, 'Product'),
         category: prod.category || 'Food',
         vendorPrice: posNum(prod.vendorPrice, 500),

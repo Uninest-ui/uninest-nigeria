@@ -3263,6 +3263,101 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
       }
 
       const locallyDeletedIds = new Set();
+      let partnerSessionInFlight = null;
+      let partnerSessionInFlightId = '';
+      const syncedDeptSessionIds = new Set();
+
+      async function ensurePartnerCloudSession(accountObj) {
+        const fb = window.UniNestFirebase;
+        if (!fb || !accountObj || accountObj.role === 'super_admin') return false;
+        const snapUser = latestCloudSnap?.user || fb.snapshot?.user || null;
+        if (snapUser?.isAdmin) return true;
+
+        const existingSess = fb.snapshot?.partnerSession || latestCloudSnap?.partnerSession || null;
+        if (snapUser && existingSess && existingSess.accountId === accountObj.id) {
+          if (['vendor_admin', 'scout_admin', 'project_helper_admin'].includes(accountObj.role) && !syncedDeptSessionIds.has(accountObj.id)) {
+            syncedDeptSessionIds.add(accountObj.id);
+            await fb.syncDeptAccountsToCloud?.(accountObj.role, state, locallyDeletedIds).catch(() => {});
+          }
+          return true;
+        }
+
+        if (partnerSessionInFlight && partnerSessionInFlightId === accountObj.id) {
+          return partnerSessionInFlight;
+        }
+
+        partnerSessionInFlightId = accountObj.id;
+        partnerSessionInFlight = (async () => {
+          try {
+            let curUser = latestCloudSnap?.user || fb.snapshot?.user || null;
+            if (!curUser && typeof fb.ensureCustomerAuth === 'function') {
+              await fb.ensureCustomerAuth();
+              curUser = latestCloudSnap?.user || fb.snapshot?.user || null;
+            }
+            if (!curUser) return false;
+            if (curUser.isAdmin) return true;
+
+            const uname = String(accountObj.loginName || '').trim().toLowerCase();
+            const code = String(accountObj.code || '').trim();
+            if (!uname || !code || typeof fb.verifyPartnerCredentials !== 'function' || typeof fb.claimPartnerSession !== 'function') {
+              return false;
+            }
+            const cloudAuth = await fb.verifyPartnerCredentials(uname, code);
+            if (!cloudAuth || !cloudAuth.accountId) return false;
+            const claimed = await fb.claimPartnerSession(cloudAuth, cloudAuth.authKey);
+            if (claimed && claimed.account) {
+              if (claimed.account.name) accountObj.name = claimed.account.name;
+              if (claimed.account.location) accountObj.location = claimed.account.location;
+              if (claimed.account.university) accountObj.university = claimed.account.university;
+              if (claimed.account.helperId) accountObj.helperId = claimed.account.helperId;
+              if (typeof claimed.account.balance === 'number') accountObj.balance = claimed.account.balance;
+              if (claimed.account.ownerUid) accountObj.ownerUid = claimed.account.ownerUid;
+              saveState();
+            }
+            if (claimed && claimed.session && ['vendor_admin', 'scout_admin', 'project_helper_admin'].includes(accountObj.role)) {
+              syncedDeptSessionIds.add(accountObj.id);
+              await fb.syncDeptAccountsToCloud?.(accountObj.role, state, locallyDeletedIds).catch(() => {});
+              await fb.hydrateDeptAdminAccounts?.(accountObj.role, state.accounts).catch(() => {});
+            }
+            return Boolean(claimed && claimed.session);
+          } catch (_) {
+            return false;
+          } finally {
+            partnerSessionInFlight = null;
+            partnerSessionInFlightId = '';
+          }
+        })();
+
+        return partnerSessionInFlight;
+      }
+
+      async function ensureCloudWriteAccess(accountObj) {
+        const fb = window.UniNestFirebase;
+        if (!fb) return false;
+        const snapUser = latestCloudSnap?.user || fb.snapshot?.user || null;
+        if (snapUser?.isAdmin) return true;
+        const targetAcc = accountObj || (typeof getSessionAccount === 'function' ? getSessionAccount() : null);
+        if (!targetAcc) {
+          if (typeof fb.ensureCustomerAuth === 'function') await fb.ensureCustomerAuth();
+          return Boolean(latestCloudSnap?.user || fb.snapshot?.user);
+        }
+        if (targetAcc.role === 'super_admin') {
+          return Boolean(snapUser?.isAdmin);
+        }
+        return ensurePartnerCloudSession(targetAcc);
+      }
+
+      function mergeRecordsById(localArr, cloudArr, mapper) {
+        const map = new Map();
+        (Array.isArray(localArr) ? localArr : []).forEach(item => {
+          if (item && item.id && !locallyDeletedIds.has(item.id)) map.set(item.id, item);
+        });
+        (Array.isArray(cloudArr) ? cloudArr : []).forEach(item => {
+          const mapped = mapper ? mapper(item) : item;
+          if (mapped && mapped.id && !locallyDeletedIds.has(mapped.id)) map.set(mapped.id, mapped);
+        });
+        return Array.from(map.values());
+      }
 
       function applyCloudSnapshot(cloud) {
         if (!cloud) return;
@@ -3400,18 +3495,34 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
         }
 
         if (cloud.user) {
-          state.vendorAdminBalance = Number(cloud.vendorAdminBalance || 0);
-          state.scoutAdminBalance = Number(cloud.scoutAdminBalance || 0);
-          state.helperAdminBalance = Number(cloud.helperAdminBalance || 0);
-          state.orders = (cloud.orders || []).map(o => ({ ...o, createdAt: o.createdDateLabel || o.createdAt || 'Recent' }));
-          state.featuredPayments = (cloud.featuredRequests || []).map(f => ({ ...f, date: f.dateLabel || f.date || 'Recent' }));
-          state.withdrawals = (cloud.withdrawals || []).map(w => ({ ...w, createdAt: w.createdDateLabel || w.createdAt || 'Recent' }));
-          state.helperPayments = (cloud.helperUnlocks || []).map(u => ({ ...u, createdAt: u.createdDateLabel || u.createdAt || 'Recent' }));
+          const isFullAdmin = Boolean(cloud.user.isAdmin);
+          if (isFullAdmin || Number(cloud.vendorAdminBalance || 0) > 0) state.vendorAdminBalance = Number(cloud.vendorAdminBalance || 0);
+          if (isFullAdmin || Number(cloud.scoutAdminBalance || 0) > 0) state.scoutAdminBalance = Number(cloud.scoutAdminBalance || 0);
+          if (isFullAdmin || Number(cloud.helperAdminBalance || 0) > 0) state.helperAdminBalance = Number(cloud.helperAdminBalance || 0);
+          const mapOrder = o => ({ ...o, createdAt: o.createdDateLabel || o.createdAt || 'Recent' });
+          const mapFeat = f => ({ ...f, date: f.dateLabel || f.date || 'Recent' });
+          const mapWd = w => ({ ...w, createdAt: w.createdDateLabel || w.createdAt || 'Recent' });
+          const mapHu = u => ({ ...u, createdAt: u.createdDateLabel || u.createdAt || 'Recent' });
+          const mapSu = u => ({ ...u, createdAt: u.createdDateLabel || u.createdAt || 'Recent' });
+          const mapSb = b => ({ ...b, createdAt: b.createdDateLabel || b.createdAt || 'Recent' });
+          const mapSub = s => ({ ...s, createdAt: s.createdDateLabel || s.createdAt || 'Recent' });
+
+          state.orders = isFullAdmin ? (cloud.orders || []).map(mapOrder) : mergeRecordsById(state.orders, cloud.orders, mapOrder);
+          state.featuredPayments = isFullAdmin ? (cloud.featuredRequests || []).map(mapFeat) : mergeRecordsById(state.featuredPayments, cloud.featuredRequests, mapFeat);
+          state.withdrawals = isFullAdmin ? (cloud.withdrawals || []).map(mapWd) : mergeRecordsById(state.withdrawals, cloud.withdrawals, mapWd);
+          state.helperPayments = isFullAdmin ? (cloud.helperUnlocks || []).map(mapHu) : mergeRecordsById(state.helperPayments, cloud.helperUnlocks, mapHu);
           state.unlockedHelperIds = state.helperPayments.filter(u => u.status === 'confirmed').map(u => u.helperId);
-          state.scoutPayments = (cloud.scoutUnlocks || []).map(u => ({ ...u, createdAt: u.createdDateLabel || u.createdAt || 'Recent' }));
+          state.scoutPayments = isFullAdmin ? (cloud.scoutUnlocks || []).map(mapSu) : mergeRecordsById(state.scoutPayments, cloud.scoutUnlocks, mapSu);
           state.unlockedScoutIds = state.scoutPayments.filter(u => u.status === 'confirmed').map(u => u.scoutId);
-          state.scoutRequests = (cloud.scoutBookings || []).map(b => ({ ...b, createdAt: b.createdDateLabel || b.createdAt || 'Recent' }));
-          state.serviceSubmissions = (cloud.serviceSubmissions || []).map(s => ({ ...s, createdAt: s.createdDateLabel || s.createdAt || 'Recent' }));
+          state.scoutRequests = isFullAdmin ? (cloud.scoutBookings || []).map(mapSb) : mergeRecordsById(state.scoutRequests, cloud.scoutBookings, mapSb);
+          state.serviceSubmissions = isFullAdmin ? (cloud.serviceSubmissions || []).map(mapSub) : mergeRecordsById(state.serviceSubmissions, cloud.serviceSubmissions, mapSub);
+        }
+
+        if (cloud.authReady && typeof getSessionAccount === 'function') {
+          const activeSess = getSessionAccount();
+          if (activeSess && activeSess.role !== 'super_admin') {
+            void ensurePartnerCloudSession(activeSess);
+          }
         }
 
         saveState();
@@ -5077,7 +5188,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
             }
             saveState();
             const fb = window.UniNestFirebase;
-            if (fb && latestCloudSnap?.user && typeof fb.updatePartnerAvatar === 'function') {
+            if (fb && typeof fb.updatePartnerAvatar === 'function' && (await ensureCloudWriteAccess(user))) {
               await fb.updatePartnerAvatar(user, compressed);
             }
             renderPartnersView();
@@ -5287,12 +5398,16 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
             });
           }
 
-          if (!rawPhone && fb && latestCloudSnap?.user?.isAdmin && typeof fb.fetchPrivateContact === 'function') {
-            void fb.fetchPrivateContact('scout', s.id).then((priv) => {
-              const phoneEl = document.getElementById('ae-s-phone');
-              if (phoneEl && !phoneEl.value.trim() && priv && priv.phone) {
-                phoneEl.value = priv.phone;
-              }
+          if (!rawPhone && fb && typeof fb.fetchPrivateContact === 'function') {
+            void ensureCloudWriteAccess(getSessionAccount()).then((ok) => {
+              if (!ok) return;
+              void fb.fetchPrivateContact('scout', s.id).then((priv) => {
+                const resolved = priv || latestCloudSnap?.scoutContacts?.[s.id] || null;
+                const phoneEl = document.getElementById('ae-s-phone');
+                if (phoneEl && !phoneEl.value.trim() && resolved && resolved.phone) {
+                  phoneEl.value = resolved.phone;
+                }
+              });
             });
           }
         } else if (kind === 'project_helper') {
@@ -5398,12 +5513,16 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
             });
           }
 
-          if ((!rawPhone || !rawEmail) && fb && latestCloudSnap?.user?.isAdmin && typeof fb.fetchPrivateContact === 'function') {
-            void fb.fetchPrivateContact('helper', helperData.id).then((priv) => {
-              const phoneEl = document.getElementById('ae-h-phone');
-              const emailEl = document.getElementById('ae-h-email');
-              if (phoneEl && !phoneEl.value.trim() && priv && priv.phone) phoneEl.value = priv.phone;
-              if (emailEl && !emailEl.value.trim() && priv && priv.email) emailEl.value = priv.email;
+          if ((!rawPhone || !rawEmail) && fb && typeof fb.fetchPrivateContact === 'function') {
+            void ensureCloudWriteAccess(getSessionAccount()).then((ok) => {
+              if (!ok) return;
+              void fb.fetchPrivateContact('helper', helperData.id).then((priv) => {
+                const resolved = priv || latestCloudSnap?.helperContacts?.[helperData.id] || null;
+                const phoneEl = document.getElementById('ae-h-phone');
+                const emailEl = document.getElementById('ae-h-email');
+                if (phoneEl && !phoneEl.value.trim() && resolved && resolved.phone) phoneEl.value = resolved.phone;
+                if (emailEl && !emailEl.value.trim() && resolved && resolved.email) emailEl.value = resolved.email;
+              });
             });
           }
         } else {
@@ -5465,7 +5584,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
               v.code = code;
               saveState();
 
-              if (fb && latestCloudSnap?.user?.isAdmin && typeof fb.updateVendorAccount === 'function') {
+              if (fb && typeof fb.updateVendorAccount === 'function' && (await ensureCloudWriteAccess(getSessionAccount()))) {
                 await fb.updateVendorAccount(oldSnap, v);
               }
               closeAdminEditModal();
@@ -5521,7 +5640,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
               }
               saveState();
 
-              if (fb && latestCloudSnap?.user?.isAdmin && typeof fb.updateCampusScoutAccount === 'function') {
+              if (fb && typeof fb.updateCampusScoutAccount === 'function' && (await ensureCloudWriteAccess(getSessionAccount()))) {
                 await fb.updateCampusScoutAccount(oldSnap, s);
               }
               closeAdminEditModal();
@@ -5591,7 +5710,8 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
               }
 
               if (!acc) {
-                acc = { id: `ph-${Date.now()}`, role: 'project_helper', helperId: h.id, name, location: campus, loginName, code, balance: bal, avatar: h.photo || '' };
+                const cleanAid = String(h.id || '').startsWith('helper-') ? `ph-${String(h.id).slice(7)}` : `ph-${Date.now()}`;
+                acc = { id: cleanAid, role: 'project_helper', helperId: h.id, name, location: campus, loginName, code, balance: bal, avatar: h.photo || '' };
                 state.accounts.push(acc);
               } else {
                 acc.helperId = h.id;
@@ -5603,7 +5723,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
               }
               saveState();
 
-              if (fb && latestCloudSnap?.user?.isAdmin && typeof fb.updateProjectHelperAccount === 'function') {
+              if (fb && typeof fb.updateProjectHelperAccount === 'function' && (await ensureCloudWriteAccess(getSessionAccount()))) {
                 await fb.updateProjectHelperAccount(oldHelperSnap, oldAccSnap, h, acc);
               }
               closeAdminEditModal();
@@ -5691,7 +5811,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
               if (state.sessionAccountId === v.id) state.sessionAccountId = null;
               saveState();
 
-              if (fb && latestCloudSnap?.user?.isAdmin && typeof fb.deleteVendorAccount === 'function') {
+              if (fb && typeof fb.deleteVendorAccount === 'function' && (await ensureCloudWriteAccess(getSessionAccount()))) {
                 await fb.deleteVendorAccount(oldSnap);
               }
               closeAdminDeleteModal();
@@ -5710,7 +5830,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
               if (state.sessionAccountId === s.id) state.sessionAccountId = null;
               saveState();
 
-              if (fb && latestCloudSnap?.user?.isAdmin && typeof fb.deleteCampusScoutAccount === 'function') {
+              if (fb && typeof fb.deleteCampusScoutAccount === 'function' && (await ensureCloudWriteAccess(getSessionAccount()))) {
                 await fb.deleteCampusScoutAccount(oldSnap);
               }
               closeAdminDeleteModal();
@@ -5734,7 +5854,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
               }
               saveState();
 
-              if (fb && latestCloudSnap?.user?.isAdmin && typeof fb.deleteProjectHelperAccount === 'function') {
+              if (fb && typeof fb.deleteProjectHelperAccount === 'function' && (await ensureCloudWriteAccess(getSessionAccount()))) {
                 await fb.deleteProjectHelperAccount(oldHelperSnap, oldAccSnap);
               }
               closeAdminDeleteModal();
@@ -6114,107 +6234,146 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
 
         updateCloudUiBadges(latestCloudSnap);
         renderDashboardByRole(user);
+        if (user.role !== 'super_admin' && window.UniNestFirebase?.snapshot?.authReady) {
+          void ensurePartnerCloudSession(user);
+        }
       }
 
       if (loginForm) {
         loginForm.addEventListener('submit', async (e) => {
           e.preventDefault();
-          const uname = (loginNameInput.value || '').trim().toLowerCase();
-          const code = (loginCodeInput.value || '').trim();
-          const fb = window.UniNestFirebase;
-          const cloudConnected = Boolean(fb && latestCloudSnap?.connected);
-          const isCloudSeeded = Boolean(cloudConnected && (latestCloudSnap?.vendors || []).length > 0);
-          const isScoutAdminAlias = (u) => u === 'scoutadmin' || u === 'scoutsadmin';
-          let match = state.accounts.find(a => {
-            const aLogin = String(a.loginName || '').trim().toLowerCase();
-            const matchesName = aLogin === uname || (a.role === 'scout_admin' && isScoutAdminAlias(uname) && isScoutAdminAlias(aLogin));
-            return matchesName && String(a.code || '').trim() === code;
-          });
-          const isSuperAdminAttempt = uname === 'superadmin' || Boolean(match && match.role === 'super_admin');
+          const submitBtn = loginForm.querySelector('button[type="submit"]');
+          const prevBtnHtml = submitBtn ? submitBtn.innerHTML : '';
+          if (submitBtn) {
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Signing in...';
+          }
+          try {
+            const uname = (loginNameInput.value || '').trim().toLowerCase();
+            const code = (loginCodeInput.value || '').trim();
+            const fb = window.UniNestFirebase;
+            const isCloudSeeded = Boolean(fb && latestCloudSnap?.connected && (latestCloudSnap?.vendors || []).length > 0);
+            const isScoutAdminAlias = (u) => u === 'scoutadmin' || u === 'scoutsadmin';
+            let match = state.accounts.find(a => {
+              const aLogin = String(a.loginName || '').trim().toLowerCase();
+              const matchesName = aLogin === uname || (a.role === 'scout_admin' && isScoutAdminAlias(uname) && isScoutAdminAlias(aLogin));
+              return matchesName && String(a.code || '').trim() === code;
+            });
+            const isSuperAdminAttempt = uname === 'superadmin' || Boolean(match && match.role === 'super_admin');
+            let verifiedAdminDept = false;
 
-          // Silently ensure Firebase Anonymous session (no popup) so non-admin partners can verify credentials on any device
-          let cloudAnonFailed = false;
-          if (cloudConnected && !isSuperAdminAttempt) {
-            let activeCloudUser = latestCloudSnap?.user || fb?.snapshot?.user || null;
-            if (!activeCloudUser && fb && typeof fb.ensureCustomerAuth === 'function') {
-              await fb.ensureCustomerAuth();
-              activeCloudUser = latestCloudSnap?.user || fb?.snapshot?.user || null;
-            }
-            if (!activeCloudUser) {
-              cloudAnonFailed = true;
-            } else if (typeof fb.verifyPartnerCredentials === 'function') {
-              let cloudAuth = null;
-              try {
-                cloudAuth = await fb.verifyPartnerCredentials(uname, code);
-              } catch (_) {}
-              const hasAuthInCloud = activeCloudUser.isAdmin
-                ? (latestCloudSnap?.partnerAccounts || []).some(pa => {
-                    const pLogin = String(pa.loginName || '').trim().toLowerCase();
-                    return pLogin === uname || (pa.role === 'scout_admin' && isScoutAdminAlias(uname) && isScoutAdminAlias(pLogin));
-                  })
-                : isCloudSeeded;
-              if (cloudAuth && cloudAuth.accountId) {
-                const canonicalLogin = cloudAuth.role === 'scout_admin' ? 'scoutadmin' : uname;
-                const existing = state.accounts.find(a => a.id === cloudAuth.accountId);
-                if (existing) {
-                  existing.loginName = canonicalLogin;
-                  existing.code = code;
-                  match = existing;
-                } else {
-                  match = {
-                    id: cloudAuth.accountId,
-                    role: cloudAuth.role,
-                    name: cloudAuth.name,
-                    location: cloudAuth.location || '',
-                    university: cloudAuth.university || '',
-                    helperId: cloudAuth.helperId || '',
-                    loginName: canonicalLogin,
-                    code,
-                    balance: 0,
-                    avatar: ''
-                  };
-                  state.accounts.push(match);
+            if (fb && !isSuperAdminAttempt) {
+              let activeCloudUser = latestCloudSnap?.user || fb?.snapshot?.user || null;
+              if (!activeCloudUser && typeof fb.ensureCustomerAuth === 'function') {
+                try {
+                  await fb.ensureCustomerAuth();
+                  activeCloudUser = latestCloudSnap?.user || fb?.snapshot?.user || null;
+                } catch (_) {}
+              }
+              if (activeCloudUser && typeof fb.verifyPartnerCredentials === 'function') {
+                let cloudAuth = null;
+                try {
+                  cloudAuth = await fb.verifyPartnerCredentials(uname, code);
+                } catch (_) {}
+                const hasAuthInCloud = activeCloudUser.isAdmin
+                  ? (latestCloudSnap?.partnerAccounts || []).some(pa => {
+                      const pLogin = String(pa.loginName || '').trim().toLowerCase();
+                      return pLogin === uname || (pa.role === 'scout_admin' && isScoutAdminAlias(uname) && isScoutAdminAlias(pLogin));
+                    })
+                  : isCloudSeeded;
+                if (cloudAuth && cloudAuth.accountId) {
+                  const canonicalLogin = cloudAuth.role === 'scout_admin' ? 'scoutadmin' : uname;
+                  let claimedAcc = null;
+                  if (!activeCloudUser.isAdmin && typeof fb.claimPartnerSession === 'function') {
+                    try {
+                      const claimed = await fb.claimPartnerSession(cloudAuth, cloudAuth.authKey);
+                      claimedAcc = claimed?.account || null;
+                      if (claimed?.session && DEPT_ADMIN_ROLES.includes(cloudAuth.role)) {
+                        verifiedAdminDept = true;
+                      }
+                    } catch (_) {}
+                  }
+                  const existing = state.accounts.find(a => a.id === cloudAuth.accountId);
+                  if (existing) {
+                    existing.loginName = canonicalLogin;
+                    existing.code = code;
+                    if (claimedAcc) {
+                      if (claimedAcc.name) existing.name = claimedAcc.name;
+                      if (claimedAcc.location) existing.location = claimedAcc.location;
+                      if (claimedAcc.university) existing.university = claimedAcc.university;
+                      if (claimedAcc.helperId) existing.helperId = claimedAcc.helperId;
+                      if (typeof claimedAcc.balance === 'number') existing.balance = claimedAcc.balance;
+                      if (isRealImageSrc(claimedAcc.avatar)) existing.avatar = claimedAcc.avatar;
+                      if (claimedAcc.ownerUid) existing.ownerUid = claimedAcc.ownerUid;
+                    }
+                    match = existing;
+                  } else {
+                    match = {
+                      id: cloudAuth.accountId,
+                      role: cloudAuth.role,
+                      name: claimedAcc?.name || cloudAuth.name,
+                      location: claimedAcc?.location || cloudAuth.location || '',
+                      university: claimedAcc?.university || cloudAuth.university || '',
+                      helperId: claimedAcc?.helperId || cloudAuth.helperId || '',
+                      ownerUid: claimedAcc?.ownerUid || '',
+                      loginName: canonicalLogin,
+                      code,
+                      balance: typeof claimedAcc?.balance === 'number' ? claimedAcc.balance : 0,
+                      avatar: isRealImageSrc(claimedAcc?.avatar) ? claimedAcc.avatar : ''
+                    };
+                    state.accounts.push(match);
+                  }
+                } else if (hasAuthInCloud && !match) {
+                  match = null;
                 }
-              } else if (hasAuthInCloud && !match) {
-                match = null;
               }
             }
-          }
 
-          if (!match) {
+            if (!match) {
+              if (loginErrorEl) {
+                loginErrorEl.textContent = 'Invalid Login Name or Password. Please verify your credentials.';
+                loginErrorEl.classList.remove('hidden');
+              }
+              return;
+            }
             if (loginErrorEl) {
               loginErrorEl.textContent = 'Invalid Login Name or Password. Please verify your credentials.';
-              loginErrorEl.classList.remove('hidden');
+              loginErrorEl.classList.add('hidden');
             }
-            return;
-          }
-          if (loginErrorEl) {
-            loginErrorEl.textContent = 'Invalid Login Name or Password. Please verify your credentials.';
-            loginErrorEl.classList.add('hidden');
-          }
-          openedFromSuperAdmin = false;
-          state.sessionAccountId = match.id;
-          saveState();
-          updateCloudUiBadges(latestCloudSnap);
-          renderPartnersView();
-          showToast('Signed In', `Welcome back, ${match.name}.`);
+            openedFromSuperAdmin = false;
+            state.sessionAccountId = match.id;
+            saveState();
+            updateCloudUiBadges(latestCloudSnap);
+            renderPartnersView();
+            showToast('Signed In', `Welcome back, ${match.name}.`);
 
-          // If Super Admin just logged in on the website and Super Admin cloud session is already verified, sync missing collections/accounts cleanly
-          if (match.role === 'super_admin' && latestCloudSnap?.user?.isAdmin) {
-            const c = latestCloudSnap;
-            const cloudAccIds = new Set((c.partnerAccounts || []).map(pa => pa.id));
-            const hasUnsyncedLocalPartners = (state.accounts || []).some(acc =>
-              ['vendor', 'scout', 'project_helper'].includes(acc.role) && acc.id && !cloudAccIds.has(acc.id)
-            );
-            const needsInitialSync =
-              (c.vendors || []).length === 0 ||
-              (c.products || []).length === 0 ||
-              (c.scouts || []).length === 0 ||
-              (c.projectHelpers || []).length === 0 ||
-              (c.partnerAccounts || []).length === 0 ||
-              hasUnsyncedLocalPartners;
-            if (needsInitialSync) {
-              void runSuperAdminFirebaseSync(false);
+            if (verifiedAdminDept && fb && typeof fb.syncDeptAccountsToCloud === 'function') {
+              syncedDeptSessionIds.add(match.id);
+              void fb.syncDeptAccountsToCloud(match.role, state, locallyDeletedIds).catch(() => {});
+            }
+
+            // If Super Admin just logged in on the website and Super Admin cloud session is already verified, sync missing collections/accounts cleanly
+            if (match.role === 'super_admin' && latestCloudSnap?.user?.isAdmin) {
+              const c = latestCloudSnap;
+              const cloudAccIds = new Set((c.partnerAccounts || []).map(pa => pa.id));
+              const hasUnsyncedLocalPartners = (state.accounts || []).some(acc =>
+                ['vendor', 'scout', 'project_helper'].includes(acc.role) && acc.id && !cloudAccIds.has(acc.id)
+              );
+              const needsInitialSync =
+                (c.vendors || []).length === 0 ||
+                (c.products || []).length === 0 ||
+                (c.scouts || []).length === 0 ||
+                (c.projectHelpers || []).length === 0 ||
+                (c.partnerAccounts || []).length === 0 ||
+                hasUnsyncedLocalPartners;
+              if (needsInitialSync) {
+                void runSuperAdminFirebaseSync(false);
+              }
+            }
+          } finally {
+            if (submitBtn) {
+              submitBtn.disabled = false;
+              submitBtn.innerHTML = prevBtnHtml;
             }
           }
         });
@@ -6225,6 +6384,10 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
           openedFromSuperAdmin = false;
           state.sessionAccountId = null;
           saveState();
+          const fb = window.UniNestFirebase;
+          if (fb && typeof fb.clearPartnerSession === 'function') {
+            void fb.clearPartnerSession();
+          }
           if (loginForm) loginForm.reset();
           if (loginCodeInput) loginCodeInput.type = 'password';
           if (toggleLoginCodeBtn) toggleLoginCodeBtn.textContent = 'Show';
@@ -6678,15 +6841,24 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
             state.accounts.push(newAcc);
             saveState();
             const fb = window.UniNestFirebase;
-            if (fb && latestCloudSnap?.user?.isAdmin && typeof fb.addVendor === 'function') {
+            let syncedOnline = false;
+            if (fb && typeof fb.addVendor === 'function') {
               try {
-                await fb.addVendor(newAcc);
+                if (await ensureCloudWriteAccess(user)) {
+                  await fb.addVendor(newAcc);
+                  syncedOnline = true;
+                }
               } catch (err) {
-                console.warn('Vendor cloud save deferred:', (err && err.message) || err);
+                console.warn('Vendor account save deferred:', (err && err.message) || err);
               }
             }
             renderDashboardByRole(user);
-            showToast('Vendor Added', `${vName} can now sign in with "${vLogin}" / "${vCode}".`);
+            showToast(
+              'Vendor Added',
+              syncedOnline
+                ? `${vName} can now sign in on any device with "${vLogin}" / "${vCode}".`
+                : `${vName} saved locally. Refresh once connected to sync login "${vLogin}".`
+            );
           });
           dashContent.querySelectorAll('[data-va-regen]').forEach(btn => {
             btn.addEventListener('click', async () => {
@@ -6696,9 +6868,11 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
               v.code = generateCode('VND');
               saveState();
               const fb = window.UniNestFirebase;
-              if (fb && latestCloudSnap?.user?.isAdmin && typeof fb.rotatePartnerCode === 'function') {
+              if (fb && typeof fb.rotatePartnerCode === 'function') {
                 try {
-                  await fb.rotatePartnerCode(v, oldCode, v.code);
+                  if (await ensureCloudWriteAccess(user)) {
+                    await fb.rotatePartnerCode(v, oldCode, v.code);
+                  }
                 } catch (err) {
                   console.warn('Code rotation sync deferred:', (err && err.message) || err);
                 }
@@ -6730,7 +6904,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
               }
               saveState();
               const fb = window.UniNestFirebase;
-              if (fb && latestCloudSnap?.user?.isAdmin && typeof fb.confirmOrderPayment === 'function') {
+              if (fb && typeof fb.confirmOrderPayment === 'function' && (await ensureCloudWriteAccess(user))) {
                 await fb.confirmOrderPayment(ord, nextSt);
               }
               renderDashboardByRole(user);
@@ -6747,17 +6921,17 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
                 const v = getVendorById(fp.vendorId);
                 if (v) {
                   v.isFeatured = true;
-                  v.featuredPlan = fp.plan;
-                  const days = (String(fp.plan || '').includes('30-Day') || Number(fp.amount || 0) >= 2000) ? 30 : 7;
+                  v.featuredPlan = '30-Day Top Vendor';
+                  const days = 30;
                   v.featuredUntil = new Date(Date.now() + days * 86400000).toLocaleDateString('en-US', { day: '2-digit', month: 'short', year: 'numeric' });
                   if (String(fp.method || '').toLowerCase().includes('wallet')) {
-                    v.balance = Math.max(0, Number(v.balance || 0) - Number(fp.amount || 0));
+                    v.balance = Math.max(0, Number(v.balance || 0) - Number(fp.amount || 2000));
                   }
                 }
               }
               saveState();
               const fb = window.UniNestFirebase;
-              if (fb && latestCloudSnap?.user?.isAdmin && typeof fb.confirmFeaturedRequest === 'function') {
+              if (fb && typeof fb.confirmFeaturedRequest === 'function' && (await ensureCloudWriteAccess(user))) {
                 await fb.confirmFeaturedRequest(fp, nextSt);
               }
               renderDashboardByRole(user);
@@ -6771,7 +6945,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
               p.status = btn.getAttribute('data-next-status');
               saveState();
               const fb = window.UniNestFirebase;
-              if (fb && latestCloudSnap?.user?.isAdmin && typeof fb.toggleProductStatus === 'function') {
+              if (fb && typeof fb.toggleProductStatus === 'function' && (await ensureCloudWriteAccess(user))) {
                 await fb.toggleProductStatus(p.id, p.status);
               }
               renderDashboardByRole(user);
@@ -6794,7 +6968,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
               wd.status = decision;
               saveState();
               const fb = window.UniNestFirebase;
-              if (fb && latestCloudSnap?.user?.isAdmin && typeof fb.decideWithdrawal === 'function') {
+              if (fb && typeof fb.decideWithdrawal === 'function' && (await ensureCloudWriteAccess(user))) {
                 await fb.decideWithdrawal(wd, decision);
               }
               renderDashboardByRole(user);
@@ -6808,7 +6982,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
               sub.status = st;
               saveState();
               const fb = window.UniNestFirebase;
-              if (fb && latestCloudSnap?.user?.isAdmin && typeof fb.updateServiceSubmissionStatus === 'function') {
+              if (fb && typeof fb.updateServiceSubmissionStatus === 'function' && (await ensureCloudWriteAccess(user))) {
                 await fb.updateServiceSubmissionStatus(sub.id, st);
               }
               renderDashboardByRole(user);
@@ -7083,7 +7257,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
             state.featuredPayments.unshift(reqObj);
             saveState();
             const fb = window.UniNestFirebase;
-            if (fb && latestCloudSnap?.user && typeof fb.submitFeaturedRequest === 'function') {
+            if (fb && typeof fb.submitFeaturedRequest === 'function' && (await ensureCloudWriteAccess(user))) {
               await fb.submitFeaturedRequest(reqObj);
             }
             renderDashboardByRole(user);
@@ -7092,9 +7266,8 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
 
           if (boostWalletBtn && boostPlanEl) {
             boostWalletBtn.addEventListener('click', () => {
-              const parts = String(boostPlanEl.value || '2000|30-Day Top Vendor').split('|');
-              const cost = Number(parts[0] || 2000);
-              const label = parts[1] || '30-Day Top Vendor';
+              const cost = 2000;
+              const label = '30-Day Top Vendor';
               if (Number(user.balance || 0) < cost) {
                 showToast('Insufficient Balance', `Wallet balance is ₦${Number(user.balance || 0).toLocaleString()}. Use UBA Transfer option.`);
                 if (boostUbaBox) boostUbaBox.classList.remove('hidden');
@@ -7112,9 +7285,8 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
 
           document.getElementById('vnd-top-boost-form')?.addEventListener('submit', (e) => {
             e.preventDefault();
-            const parts = String(boostPlanEl?.value || '2000|30-Day Top Vendor').split('|');
-            const cost = Number(parts[0] || 2000);
-            const label = parts[1] || '30-Day Top Vendor';
+            const cost = 2000;
+            const label = '30-Day Top Vendor';
             const ref = (document.getElementById('vnd-boost-uba-ref')?.value || '').trim();
             if (!ref) {
               showToast('Reference Required', 'Enter your bank sender name or transfer reference.');
@@ -7182,11 +7354,11 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
             const desc = document.getElementById('vnd-p-desc').value.trim();
             if (!title || vendorPrice <= 0) return;
             const publishedPrice = Math.round(vendorPrice * 1.10);
-            const prodObj = { id: `prod-${Date.now()}`, vendorId: user.id, vendorOwnerUid: user.ownerUid || '', title, category: cat, vendorPrice, price: publishedPrice, image, description: desc, status: 'published' };
+            const fb = window.UniNestFirebase;
+            const prodObj = { id: `prod-${Date.now()}`, vendorId: user.id, vendorOwnerUid: user.ownerUid || latestCloudSnap?.user?.uid || '', title, category: cat, vendorPrice, price: publishedPrice, image, description: desc, status: 'published' };
             state.products.unshift(prodObj);
             saveState();
-            const fb = window.UniNestFirebase;
-            if (fb && latestCloudSnap?.user && typeof fb.addProduct === 'function') {
+            if (fb && typeof fb.addProduct === 'function' && (await ensureCloudWriteAccess(user))) {
               await fb.addProduct(prodObj);
             }
             renderDashboardByRole(user);
@@ -7204,7 +7376,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
             state.withdrawals.unshift(wdObj);
             saveState();
             const fb = window.UniNestFirebase;
-            if (fb && latestCloudSnap?.user && typeof fb.submitWithdrawal === 'function') {
+            if (fb && typeof fb.submitWithdrawal === 'function' && (await ensureCloudWriteAccess(user))) {
               await fb.submitWithdrawal(wdObj);
             }
             renderDashboardByRole(user);
@@ -7213,10 +7385,11 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
           dashContent.querySelectorAll('[data-vnd-del-prod]').forEach(btn => {
             btn.addEventListener('click', async () => {
               const pid = btn.getAttribute('data-vnd-del-prod');
+              locallyDeletedIds.add(pid);
               state.products = state.products.filter(p => p.id !== pid);
               saveState();
               const fb = window.UniNestFirebase;
-              if (fb && latestCloudSnap?.user && typeof fb.removeProduct === 'function') {
+              if (fb && typeof fb.removeProduct === 'function' && (await ensureCloudWriteAccess(user))) {
                 await fb.removeProduct(pid);
               }
               renderDashboardByRole(user);
@@ -7504,7 +7677,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
               }
               saveState();
               const fb = window.UniNestFirebase;
-              if (fb && latestCloudSnap?.user?.isAdmin && typeof fb.confirmScoutUnlock === 'function') {
+              if (fb && typeof fb.confirmScoutUnlock === 'function' && (await ensureCloudWriteAccess(user))) {
                 await fb.confirmScoutUnlock(p, nextSt, hiredScout, pairedBooking);
                 if (nextSt === 'confirmed' && p.scoutId) void fb.fetchPrivateContact('scout', p.scoutId);
               }
@@ -7550,7 +7723,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
               }
               saveState();
               const fb = window.UniNestFirebase;
-              if (fb && latestCloudSnap?.user?.isAdmin && typeof fb.confirmScoutBookingPayment === 'function') {
+              if (fb && typeof fb.confirmScoutBookingPayment === 'function' && (await ensureCloudWriteAccess(user))) {
                 await fb.confirmScoutBookingPayment(req, nextSt, assignedScout);
               }
               renderDashboardByRole(user);
@@ -7573,7 +7746,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
               sub.status = st;
               saveState();
               const fb = window.UniNestFirebase;
-              if (fb && latestCloudSnap?.user?.isAdmin && typeof fb.updateServiceSubmissionStatus === 'function') {
+              if (fb && typeof fb.updateServiceSubmissionStatus === 'function' && (await ensureCloudWriteAccess(user))) {
                 await fb.updateServiceSubmissionStatus(sub.id, st);
               }
               renderDashboardByRole(user);
@@ -7631,15 +7804,24 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
             state.accounts.push(newScout);
             saveState();
             const fb = window.UniNestFirebase;
-            if (fb && latestCloudSnap?.user?.isAdmin && typeof fb.addCampusScout === 'function') {
+            let syncedOnline = false;
+            if (fb && typeof fb.addCampusScout === 'function') {
               try {
-                await fb.addCampusScout(newScout, history[0]);
+                if (await ensureCloudWriteAccess(user)) {
+                  await fb.addCampusScout(newScout, history[0]);
+                  syncedOnline = true;
+                }
               } catch (err) {
-                console.warn('Scout cloud save deferred:', (err && err.message) || err);
+                console.warn('Scout account save deferred:', (err && err.message) || err);
               }
             }
             renderDashboardByRole(user);
-            showToast('Campus Scout Published', `${name} published at ₦${unlockFee.toLocaleString()} (Base ₦${baseFee.toLocaleString()} + 10% Admin).`);
+            showToast(
+              'Campus Scout Published',
+              syncedOnline
+                ? `${name} published at ₦${unlockFee.toLocaleString()} (Login: "${loginName}" / "${code}").`
+                : `${name} saved locally. Refresh once connected to sync login "${loginName}".`
+            );
           });
 
           dashContent.querySelectorAll('[data-sct-toggle]').forEach(btn => {
@@ -7649,7 +7831,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
               s.active = s.active === false;
               saveState();
               const fb = window.UniNestFirebase;
-              if (fb && latestCloudSnap?.user?.isAdmin && typeof fb.toggleScoutActive === 'function') {
+              if (fb && typeof fb.toggleScoutActive === 'function' && (await ensureCloudWriteAccess(user))) {
                 await fb.toggleScoutActive(s.id, s.active !== false);
               }
               renderDashboardByRole(user);
@@ -7694,7 +7876,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
               }
               saveState();
               const fb = window.UniNestFirebase;
-              if (fb && latestCloudSnap?.user?.isAdmin && typeof fb.updateScoutBalance === 'function') {
+              if (fb && typeof fb.updateScoutBalance === 'function' && (await ensureCloudWriteAccess(user))) {
                 await fb.updateScoutBalance(scout.id, nextBal, tx);
               }
               renderDashboardByRole(user);
@@ -7711,7 +7893,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
               const targetScout = scouts.find(sc => sc.id === sel.value) || null;
               saveState();
               const fb = window.UniNestFirebase;
-              if (fb && latestCloudSnap?.user?.isAdmin && typeof fb.assignScoutBooking === 'function') {
+              if (fb && typeof fb.assignScoutBooking === 'function' && (await ensureCloudWriteAccess(user))) {
                 await fb.assignScoutBooking(req.id, targetScout);
               }
               renderDashboardByRole(user);
@@ -7755,7 +7937,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
               }
               saveState();
               const fb = window.UniNestFirebase;
-              if (fb && latestCloudSnap?.user?.isAdmin && targetScout && typeof fb.completeScoutBooking === 'function') {
+              if (fb && targetScout && typeof fb.completeScoutBooking === 'function' && (await ensureCloudWriteAccess(user))) {
                 await fb.completeScoutBooking(req, targetScout, shouldCreditPayout, shouldCreditAdmin);
               }
               renderDashboardByRole(user);
@@ -7917,7 +8099,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
             user.unlockFee = newPub;
             saveState();
             const fb = window.UniNestFirebase;
-            if (fb && latestCloudSnap?.user && typeof fb.updateScoutFee === 'function') {
+            if (fb && typeof fb.updateScoutFee === 'function' && (await ensureCloudWriteAccess(user))) {
               await fb.updateScoutFee(user.id, newBase, newPub);
             }
             renderDashboardByRole(user);
@@ -8148,7 +8330,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
               }
               saveState();
               const fb = window.UniNestFirebase;
-              if (fb && latestCloudSnap?.user?.isAdmin && typeof fb.confirmHelperUnlock === 'function') {
+              if (fb && typeof fb.confirmHelperUnlock === 'function' && (await ensureCloudWriteAccess(user))) {
                 await fb.confirmHelperUnlock(p, nextSt, helperAcc);
                 if (nextSt === 'confirmed' && p.helperId) void fb.fetchPrivateContact('helper', p.helperId);
               }
@@ -8170,7 +8352,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
               sub.status = st;
               saveState();
               const fb = window.UniNestFirebase;
-              if (fb && latestCloudSnap?.user?.isAdmin && typeof fb.updateServiceSubmissionStatus === 'function') {
+              if (fb && typeof fb.updateServiceSubmissionStatus === 'function' && (await ensureCloudWriteAccess(user))) {
                 await fb.updateServiceSubmissionStatus(sub.id, st);
               }
               renderDashboardByRole(user);
@@ -8231,23 +8413,33 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
               showToast('Login Name Exists', `"${loginName}" is already used by another account.`);
               return;
             }
-            const helperId = `helper-${Date.now()}`;
+            const nowTs = Date.now();
+            const helperId = `helper-${nowTs}`;
             const waDigits = phone.replace(/\D/g, '') || '2349039847154';
             const newHelper = { id: helperId, name, campus, photo, specialty, bio, phone, whatsapp: waDigits, email, baseFee, unlockFee, active: true, reviews: [] };
-            const newAcc = { id: `ph-${Date.now()}`, role: 'project_helper', helperId, name, location: campus, loginName, code, balance: 0, avatar: photo };
+            const newAcc = { id: `ph-${nowTs}`, role: 'project_helper', helperId, name, location: campus, loginName, code, balance: 0, avatar: photo };
             state.projectHelpers.unshift(newHelper);
             state.accounts.push(newAcc);
             saveState();
             const fb = window.UniNestFirebase;
-            if (fb && latestCloudSnap?.user?.isAdmin && typeof fb.addProjectHelper === 'function') {
+            let syncedOnline = false;
+            if (fb && typeof fb.addProjectHelper === 'function') {
               try {
-                await fb.addProjectHelper(newHelper, newAcc);
+                if (await ensureCloudWriteAccess(user)) {
+                  await fb.addProjectHelper(newHelper, newAcc);
+                  syncedOnline = true;
+                }
               } catch (err) {
-                console.warn('Helper cloud save deferred:', (err && err.message) || err);
+                console.warn('Helper account save deferred:', (err && err.message) || err);
               }
             }
             renderDashboardByRole(user);
-            showToast('Project Helper Posted', `${name} published at ₦${unlockFee.toLocaleString()} (Base ₦${baseFee.toLocaleString()} + 10% Admin).`);
+            showToast(
+              'Project Helper Posted',
+              syncedOnline
+                ? `${name} published at ₦${unlockFee.toLocaleString()} (Login: "${loginName}" / "${code}").`
+                : `${name} saved locally. Refresh once connected to sync login "${loginName}".`
+            );
           });
           dashContent.querySelectorAll('[data-pha-toggle]').forEach(btn => {
             btn.addEventListener('click', async () => {
@@ -8256,7 +8448,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
               h.active = h.active === false;
               saveState();
               const fb = window.UniNestFirebase;
-              if (fb && latestCloudSnap?.user?.isAdmin && typeof fb.toggleHelperActive === 'function') {
+              if (fb && typeof fb.toggleHelperActive === 'function' && (await ensureCloudWriteAccess(user))) {
                 await fb.toggleHelperActive(h.id, h.active !== false);
               }
               renderDashboardByRole(user);
@@ -8371,7 +8563,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
             helper.bio = document.getElementById('ph-bio').value.trim();
             saveState();
             const fb = window.UniNestFirebase;
-            if (fb && latestCloudSnap?.user && typeof fb.updateHelperProfile === 'function') {
+            if (fb && typeof fb.updateHelperProfile === 'function' && (await ensureCloudWriteAccess(user))) {
               await fb.updateHelperProfile(helper.id, helper.specialty, helper.bio, newBase, newPub);
             }
             renderDashboardByRole(user);

@@ -82,5 +82,13 @@ export function runDirtyDozenChecks() {
     return rulesText.includes("!(existing().role in ['vendor_admin', 'scout_admin', 'project_helper_admin'])");
   });
 
-  return { passed: 13, total: 13 };
+  // 14. Spoofed Partner Session Privilege Escalation
+  assertRejected('Payload 14: Unverified Partner Session Claim', () => {
+    return rulesText.includes('match /partner_sessions/{sessionUid}') &&
+      rulesText.includes('exists(/databases/$(database)/documents/partner_auth/$(incoming().authKey))') &&
+      rulesText.includes('get(/databases/$(database)/documents/partner_auth/$(incoming().authKey)).data.role == incoming().role');
+  });
+
+  return { passed: 14, total: 14 };
 }
+

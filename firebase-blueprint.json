@@ -366,6 +366,20 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "submitterUid", "serviceType", "assignedAdminRole", "studentName", "phone", "school", "summary", "status", "createdDateLabel", "createdAt", "updatedAt"]
+    },
+    "PartnerSession": {
+      "title": "PartnerSession",
+      "description": "Authenticated session binding a Firebase Auth UID to a verified partner_auth credential hash.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "accountId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "role": { "type": "string", "enum": ["vendor_admin", "scout_admin", "project_helper_admin", "vendor", "project_helper", "scout"] },
+        "helperId": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "authKey": { "type": "string", "minLength": 16, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "accountId", "role", "authKey", "createdAt"]
     }
   },
   "firestore": {
@@ -448,6 +462,10 @@
     "/service_submissions/{subId}": {
       "schema": { "$ref": "#/entities/ServiceSubmission" },
       "description": "STS, Project Work, Student Jobs, Custom Market Orders, and Inquiry submissions routed to responsible admins."
+    },
+    "/partner_sessions/{sessionUid}": {
+      "schema": { "$ref": "#/entities/PartnerSession" },
+      "description": "Verified active login sessions for department admins and partners."
     }
   }
 }
