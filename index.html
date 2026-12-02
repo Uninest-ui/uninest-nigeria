@@ -5088,11 +5088,11 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
         const balancesOverviewHtml = `
           <div class="p-4 rounded-xl bg-indigo-500/5 border border-indigo-500/25 space-y-3 mb-2">
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <div>
+              <div class="min-w-0">
                 <span class="text-[10px] font-extrabold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">Total 10% Admin Commission Generated</span>
                 <p class="font-mono tabular-nums text-2xl font-black text-slate-950 dark:text-white mt-0.5">₦${totalAdmin10Generated.toLocaleString()}</p>
               </div>
-              <div class="text-right">
+              <div class="text-left sm:text-right">
                 <span class="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 block">Gross Confirmed Volume</span>
                 <span class="font-mono tabular-nums text-sm font-black text-slate-800 dark:text-slate-200">₦${totalPlatformGenerated.toLocaleString()}</span>
               </div>
@@ -5136,17 +5136,17 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
           return `
             <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 space-y-3" data-sa-row="${escapeHtml(acc.id)}">
               <div class="flex flex-wrap items-center justify-between gap-2">
-                <div>
+                <div class="min-w-0 flex-1">
                   <span class="inline-block px-2 py-0.5 rounded text-[10px] font-extrabold uppercase ${badgeTone}">${escapeHtml(roleTitle)}</span>
                   <h3 class="text-sm font-black text-slate-950 dark:text-white mt-1">${escapeHtml(acc.name)}</h3>
-                  <p class="text-[11px] text-slate-500 dark:text-slate-400">
+                  <p class="text-[11px] text-slate-500 dark:text-slate-400 break-words">
                     Login Name: <strong class="font-mono text-slate-900 dark:text-white">${escapeHtml(acc.loginName)}</strong>
                     · Current Password:
                     <span class="font-mono font-bold text-indigo-600 dark:text-indigo-400" data-sa-cur-code data-masked="1" data-raw="${escapeHtml(acc.code || '')}">••••••••</span>
                     <button type="button" data-sa-toggle-cur class="ml-1 text-[10px] font-bold underline text-slate-600 dark:text-slate-300 cursor-pointer">Show</button>
                   </p>
                 </div>
-                <button type="button" data-sa-open-dash="${escapeHtml(acc.id)}" class="px-3 py-1.5 rounded-lg bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:bg-orange-500 hover:text-white text-[11px] font-bold transition cursor-pointer">
+                <button type="button" data-sa-open-dash="${escapeHtml(acc.id)}" class="px-3 py-1.5 rounded-lg bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:bg-orange-500 hover:text-white text-[11px] font-bold transition cursor-pointer shrink-0">
                   Open Dashboard →
                 </button>
               </div>
@@ -5428,15 +5428,15 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
           dashContent.innerHTML = `
             <div class="rounded-2xl bg-white dark:bg-slate-900 border-2 border-indigo-500/35 p-6 space-y-5">
               <div class="flex flex-wrap items-center justify-between gap-3">
-                <div>
+                <div class="min-w-0 flex-1">
                   <span class="inline-block px-2.5 py-0.5 rounded bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 text-[10px] font-extrabold uppercase tracking-wider">Super Admin Command Center</span>
                   <h2 class="text-lg font-black text-slate-950 dark:text-white mt-1">Firebase Sync, 10% Department Balances &amp; Admin Passwords</h2>
                   <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">${isGoogleSuperAdmin ? 'Firebase is connected and active. Manage sync, department 10% balances, and admin passwords below.' : (!authReady ? 'Restoring saved Firebase connection...' : 'Connect once with your Super Admin Firebase email and password below to activate sync (no Google popup).')}</p>
                 </div>
-                <div id="sa-connected-bar" class="${isGoogleSuperAdmin ? '' : 'hidden'} flex items-center gap-2 px-3 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/25 text-xs">
+                <div id="sa-connected-bar" class="${isGoogleSuperAdmin ? '' : 'hidden'} flex flex-wrap items-center gap-2 px-3 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/25 text-xs max-w-full">
                   <span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
-                  <span id="sa-connected-text" class="font-bold text-emerald-700 dark:text-emerald-400">Firebase Connected${isGoogleSuperAdmin ? ` · ${escapeHtml(fbUser.email || fbUser.displayName)}` : ''}</span>
-                  <button type="button" id="sa-google-disconnect-btn" class="ml-1 text-[11px] font-bold underline text-slate-500 hover:text-rose-500 cursor-pointer">Disconnect</button>
+                  <span id="sa-connected-text" class="font-bold text-emerald-700 dark:text-emerald-400 break-all">Firebase Connected${isGoogleSuperAdmin ? ` · ${escapeHtml(fbUser.email || fbUser.displayName)}` : ''}</span>
+                  <button type="button" id="sa-google-disconnect-btn" class="ml-1 text-[11px] font-bold underline text-slate-500 hover:text-rose-500 cursor-pointer shrink-0">Disconnect</button>
                 </div>
               </div>
 
@@ -5574,11 +5574,11 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
             </div>
 
             <!-- Internal Tabs -->
-            <div class="inline-flex items-center gap-1 p-1 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-              <button type="button" id="va-tab-vendors" class="px-4 py-2 rounded-lg text-xs font-bold transition cursor-pointer ${tabVendorsActive ? 'bg-orange-500 text-white' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'}">
+            <div class="flex flex-wrap items-center gap-1 p-1 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 w-full sm:w-fit">
+              <button type="button" id="va-tab-vendors" class="flex-1 sm:flex-initial px-3 sm:px-4 py-2 rounded-lg text-xs font-bold text-center transition cursor-pointer ${tabVendorsActive ? 'bg-orange-500 text-white' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'}">
                 01. Vendors, Location, Balance &amp; Codes
               </button>
-              <button type="button" id="va-tab-market" class="px-4 py-2 rounded-lg text-xs font-bold transition cursor-pointer ${!tabVendorsActive ? 'bg-orange-500 text-white' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'}">
+              <button type="button" id="va-tab-market" class="flex-1 sm:flex-initial px-3 sm:px-4 py-2 rounded-lg text-xs font-bold text-center transition cursor-pointer ${!tabVendorsActive ? 'bg-orange-500 text-white' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'}">
                 02. Confirmations, Market &amp; Withdrawals ${pendingConfirmTotal > 0 ? `(${pendingConfirmTotal})` : ''}
               </button>
             </div>
@@ -5597,7 +5597,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
                       <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">University *</label>
                       <input type="text" id="va-v-uni" required placeholder="e.g., Niger Delta University (NDU)" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
                     </div>
-                    <div class="grid grid-cols-2 gap-3">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
                         <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Location / Gate *</label>
                         <input type="text" id="va-v-loc" required placeholder="e.g., Amassoma Main Gate" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
@@ -5607,7 +5607,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
                         <input type="number" id="va-v-bal" value="0" min="0" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono text-slate-900 dark:text-white">
                       </div>
                     </div>
-                    <div class="grid grid-cols-2 gap-3">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
                         <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Login Name *</label>
                         <input type="text" id="va-v-login" required placeholder="e.g., gadgethub" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
@@ -5616,7 +5616,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
                         <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Login Code *</label>
                         <div class="flex gap-1.5">
                           <input type="text" id="va-v-code" required value="${generateCode('VND')}" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono font-bold text-slate-900 dark:text-white">
-                          <button type="button" id="va-gen-code-btn" class="px-2.5 py-2 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-[11px] font-bold cursor-pointer">New</button>
+                          <button type="button" id="va-gen-code-btn" class="px-2.5 py-2 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-[11px] font-bold cursor-pointer shrink-0">New</button>
                         </div>
                       </div>
                     </div>
@@ -5677,13 +5677,13 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
                     <div class="space-y-2.5 max-h-72 overflow-y-auto pr-1">
                       ${pendingOrders.length === 0 ? `<p class="text-xs text-slate-500">All submitted orders have been reviewed.</p>` : pendingOrders.map(ord => `
                         <div class="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/25 text-xs space-y-2">
-                          <div class="flex items-center justify-between gap-2">
-                            <span class="font-extrabold text-slate-950 dark:text-white truncate">${escapeHtml(ord.productTitle)} (×${Number(ord.qty || 1)})</span>
+                          <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span class="font-extrabold text-slate-950 dark:text-white min-w-0 break-words">${escapeHtml(ord.productTitle)} (×${Number(ord.qty || 1)})</span>
                             <span class="font-mono font-black text-slate-950 dark:text-white shrink-0">₦${Number(ord.total || 0).toLocaleString()}</span>
                           </div>
-                          <p class="text-[11px] text-slate-600 dark:text-slate-300">${escapeHtml(ord.vendorName)} · Buyer: <strong>${escapeHtml(ord.customerName)}</strong> (${escapeHtml(ord.customerPhone || '')})</p>
-                          <p class="text-[11px] font-mono text-amber-700 dark:text-amber-300">Ref: ${escapeHtml(ord.paymentRef || 'Transfer')} · Vendor Payout: ₦${Number(ord.vendorShare || 0).toLocaleString()} + 10% Admin Fee: ₦${Number(ord.adminCommission || 0).toLocaleString()}</p>
-                          <div class="flex gap-2 pt-1">
+                          <p class="text-[11px] text-slate-600 dark:text-slate-300 break-words">${escapeHtml(ord.vendorName)} · Buyer: <strong>${escapeHtml(ord.customerName)}</strong> (${escapeHtml(ord.customerPhone || '')})</p>
+                          <p class="text-[11px] font-mono text-amber-700 dark:text-amber-300 break-words">Ref: ${escapeHtml(ord.paymentRef || 'Transfer')} · Vendor Payout: ₦${Number(ord.vendorShare || 0).toLocaleString()} + 10% Admin Fee: ₦${Number(ord.adminCommission || 0).toLocaleString()}</p>
+                          <div class="flex flex-wrap gap-2 pt-1">
                             <button type="button" data-va-order-act="confirmed" data-order-id="${escapeHtml(ord.id)}" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold cursor-pointer">Confirm Payment &amp; Release Money ✓</button>
                             <button type="button" data-va-order-act="rejected" data-order-id="${escapeHtml(ord.id)}" class="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-[11px] font-bold cursor-pointer">Reject ✕</button>
                           </div>
@@ -5730,18 +5730,18 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
                         const st = fp.status || 'confirmed';
                         return `
                           <div class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs space-y-2">
-                            <div class="flex items-center justify-between gap-2">
-                              <div>
-                                <span class="font-bold text-slate-900 dark:text-white block">${escapeHtml(fp.vendorName)}</span>
-                                <span class="text-[11px] text-slate-500 dark:text-slate-400">${escapeHtml(fp.plan)} · ${escapeHtml(fp.method)}</span>
+                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                              <div class="min-w-0 flex-1">
+                                <span class="font-bold text-slate-900 dark:text-white block break-words">${escapeHtml(fp.vendorName)}</span>
+                                <span class="text-[11px] text-slate-500 dark:text-slate-400 break-words block">${escapeHtml(fp.plan)} · ${escapeHtml(fp.method)}</span>
                               </div>
-                              <div class="text-right">
+                              <div class="text-left sm:text-right shrink-0">
                                 <span class="font-mono font-bold text-amber-600 dark:text-amber-400 block">₦${Number(fp.amount).toLocaleString()}</span>
                                 <span class="text-[10px] font-bold uppercase ${st === 'confirmed' ? 'text-emerald-600' : st === 'rejected' ? 'text-red-500' : 'text-amber-600'}">${escapeHtml(st.replace('_', ' '))}</span>
                               </div>
                             </div>
                             ${st === 'pending_confirmation' ? `
-                              <div class="flex gap-2 pt-1">
+                              <div class="flex flex-wrap gap-2 pt-1">
                                 <button type="button" data-va-boost-act="confirmed" data-boost-id="${escapeHtml(fp.id)}" class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold cursor-pointer">Confirm Boost ✓</button>
                                 <button type="button" data-va-boost-act="rejected" data-boost-id="${escapeHtml(fp.id)}" class="px-3 py-1 rounded-lg bg-red-600 hover:bg-red-700 text-white text-[11px] font-bold cursor-pointer">Reject ✕</button>
                               </div>
@@ -5757,15 +5757,15 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
                     <div class="mt-3 space-y-3 max-h-56 overflow-y-auto pr-1">
                       ${state.withdrawals.length === 0 ? `<p class="text-xs text-slate-500">No withdrawal requests yet.</p>` : state.withdrawals.map(w => `
                         <div class="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 space-y-2">
-                          <div class="flex items-center justify-between gap-2">
-                            <span class="text-xs font-extrabold text-slate-900 dark:text-white">${escapeHtml(w.vendorName)}</span>
-                            <span class="font-mono tabular-nums text-sm font-black text-orange-500">₦${Number(w.amount).toLocaleString()}</span>
+                          <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span class="text-xs font-extrabold text-slate-900 dark:text-white min-w-0">${escapeHtml(w.vendorName)}</span>
+                            <span class="font-mono tabular-nums text-sm font-black text-orange-500 shrink-0">₦${Number(w.amount).toLocaleString()}</span>
                           </div>
-                          <p class="text-[11px] text-slate-500 dark:text-slate-400">${escapeHtml(w.location || '')} · ${escapeHtml(w.bank)}</p>
-                          <div class="flex items-center justify-between gap-2 pt-1">
+                          <p class="text-[11px] text-slate-500 dark:text-slate-400 break-words">${escapeHtml(w.location || '')} · ${escapeHtml(w.bank)}</p>
+                          <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
                             <span class="text-[11px] font-bold ${w.status === 'approved' ? 'text-emerald-600' : w.status === 'rejected' ? 'text-red-500' : 'text-amber-600'} uppercase">${escapeHtml(w.status)}</span>
                             ${w.status === 'pending' ? `
-                              <div class="flex gap-2">
+                              <div class="flex flex-wrap gap-2">
                                 <button type="button" data-wd-action="approve" data-wd-id="${escapeHtml(w.id)}" class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold cursor-pointer">Approve</button>
                                 <button type="button" data-wd-action="reject" data-wd-id="${escapeHtml(w.id)}" class="px-3 py-1 rounded-lg bg-red-600 hover:bg-red-700 text-white text-[11px] font-bold cursor-pointer">Reject</button>
                               </div>
@@ -5783,11 +5783,11 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
                         const st = ord.paymentStatus || 'confirmed';
                         return `
                           <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 text-xs space-y-1">
-                            <div class="flex items-center justify-between gap-2">
-                              <span class="font-bold text-slate-900 dark:text-white truncate">${escapeHtml(ord.productTitle)} (×${Number(ord.qty || 1)})</span>
-                              <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase ${st === 'confirmed' ? 'bg-emerald-500/15 text-emerald-600' : st === 'rejected' ? 'bg-red-500/15 text-red-500' : 'bg-amber-500/15 text-amber-600'}">${escapeHtml(st.replace('_', ' '))}</span>
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                              <span class="font-bold text-slate-900 dark:text-white min-w-0 break-words">${escapeHtml(ord.productTitle)} (×${Number(ord.qty || 1)})</span>
+                              <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase shrink-0 ${st === 'confirmed' ? 'bg-emerald-500/15 text-emerald-600' : st === 'rejected' ? 'bg-red-500/15 text-red-500' : 'bg-amber-500/15 text-amber-600'}">${escapeHtml(st.replace('_', ' '))}</span>
                             </div>
-                            <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">${escapeHtml(ord.vendorName)} · Buyer: ${escapeHtml(ord.customerName)} · ₦${Number(ord.total || 0).toLocaleString()}</p>
+                            <p class="text-[11px] text-slate-500 dark:text-slate-400 break-words">${escapeHtml(ord.vendorName)} · Buyer: ${escapeHtml(ord.customerName)} · ₦${Number(ord.total || 0).toLocaleString()}</p>
                           </div>
                         `;
                       }).join('')}
@@ -5796,17 +5796,17 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
                       <div class="mt-4 pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2">
                         <p class="text-xs font-extrabold text-slate-800 dark:text-slate-200">Market Concierge Forms (${marketDesks.length})</p>
                         ${marketDesks.map(sub => `
-                          <div class="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/60 text-[11px] flex items-center justify-between gap-2">
-                            <div class="min-w-0">
-                              <p class="font-bold text-slate-900 dark:text-white truncate">${escapeHtml(sub.studentName)} (${escapeHtml(sub.school)})</p>
-                              <p class="text-slate-500 truncate">${escapeHtml(sub.summary)}</p>
+                          <div class="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/60 text-[11px] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                            <div class="min-w-0 flex-1">
+                              <p class="font-bold text-slate-900 dark:text-white break-words">${escapeHtml(sub.studentName)} (${escapeHtml(sub.school)})</p>
+                              <p class="text-slate-500 break-words">${escapeHtml(sub.summary)}</p>
                             </div>
                             ${sub.status === 'pending_review' ? `
-                              <div class="flex gap-1 shrink-0">
-                                <button type="button" data-sub-act="confirmed" data-sub-id="${escapeHtml(sub.id)}" class="px-2 py-1 rounded bg-emerald-600 text-white font-bold cursor-pointer">✓</button>
-                                <button type="button" data-sub-act="rejected" data-sub-id="${escapeHtml(sub.id)}" class="px-2 py-1 rounded bg-red-600 text-white font-bold cursor-pointer">✕</button>
+                              <div class="flex gap-1.5 shrink-0 self-start sm:self-center">
+                                <button type="button" data-sub-act="confirmed" data-sub-id="${escapeHtml(sub.id)}" class="px-2.5 py-1 rounded bg-emerald-600 text-white font-bold cursor-pointer">✓</button>
+                                <button type="button" data-sub-act="rejected" data-sub-id="${escapeHtml(sub.id)}" class="px-2.5 py-1 rounded bg-red-600 text-white font-bold cursor-pointer">✕</button>
                               </div>
-                            ` : `<span class="font-bold uppercase ${sub.status === 'confirmed' ? 'text-emerald-600' : 'text-red-500'}">${escapeHtml(sub.status)}</span>`}
+                            ` : `<span class="font-bold uppercase shrink-0 ${sub.status === 'confirmed' ? 'text-emerald-600' : 'text-red-500'}">${escapeHtml(sub.status)}</span>`}
                           </div>
                         `).join('')}
                       </div>
@@ -6034,7 +6034,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
                   </div>
                   <div id="vnd-boost-uba-box" class="hidden pt-2 border-t border-white/15 space-y-2">
                     <p class="text-[11px] text-amber-100">Transfer selected fee to <strong class="font-mono text-white">UBA 2150445461 · Stephen Stanley</strong>, then submit your sender name / ref:</p>
-                    <div class="flex gap-2">
+                    <div class="flex flex-col sm:flex-row gap-2">
                       <input type="text" id="vnd-boost-uba-ref" placeholder="Sender Name or Transfer Ref *" class="flex-1 px-3 py-2 rounded-lg bg-slate-950 border border-white/20 text-xs text-white placeholder-slate-400">
                       <button type="submit" class="px-3.5 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs cursor-pointer whitespace-nowrap">Submit →</button>
                     </div>
@@ -6052,7 +6052,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
                       <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Product Name *</label>
                       <input type="text" id="vnd-p-title" required placeholder="e.g., iPhone Fast Charger + Earbuds" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
                     </div>
-                    <div class="grid grid-cols-2 gap-3">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
                         <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Category *</label>
                         <select id="vnd-p-cat" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
@@ -6069,15 +6069,15 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
                       </div>
                     </div>
                     <div id="vnd-price-breakdown" class="p-3 rounded-xl bg-indigo-500/10 border border-indigo-500/20 text-[11px] space-y-1">
-                      <div class="flex items-center justify-between text-slate-700 dark:text-slate-300">
+                      <div class="flex items-center justify-between gap-2 text-slate-700 dark:text-slate-300">
                         <span>Your Payout Price:</span>
                         <span id="vnd-preview-base" class="font-mono font-bold">₦0</span>
                       </div>
-                      <div class="flex items-center justify-between text-indigo-600 dark:text-indigo-400">
+                      <div class="flex items-center justify-between gap-2 text-indigo-600 dark:text-indigo-400">
                         <span>+10% UniNest Fee:</span>
                         <span id="vnd-preview-fee" class="font-mono font-bold">₦0</span>
                       </div>
-                      <div class="flex items-center justify-between text-slate-950 dark:text-white pt-1 border-t border-indigo-500/20 font-extrabold">
+                      <div class="flex items-center justify-between gap-2 text-slate-950 dark:text-white pt-1 border-t border-indigo-500/20 font-extrabold">
                         <span>Published Market Price:</span>
                         <span id="vnd-preview-market" class="font-mono text-orange-600 dark:text-orange-400">₦0</span>
                       </div>
@@ -6085,7 +6085,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
                     <div>
                       <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Upload Product Picture (Optional)</label>
                       <input type="file" id="vnd-p-file" accept="image/*" class="hidden">
-                      <label for="vnd-p-file" id="vnd-p-upload-box" class="flex items-center justify-between gap-3 p-3 rounded-xl border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-orange-500 bg-slate-50 dark:bg-slate-800/50 cursor-pointer transition">
+                      <label for="vnd-p-file" id="vnd-p-upload-box" class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3 rounded-xl border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-orange-500 bg-slate-50 dark:bg-slate-800/50 cursor-pointer transition">
                         <div class="flex items-center gap-2.5 min-w-0">
                           <div class="w-9 h-9 rounded-lg bg-orange-500/15 text-orange-500 flex items-center justify-center shrink-0">
                             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -6097,15 +6097,15 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
                             <span class="block text-[11px] text-slate-500 dark:text-slate-400">JPG, PNG or WebP from phone or PC</span>
                           </div>
                         </div>
-                        <span class="px-2.5 py-1.5 rounded-lg bg-orange-500 text-white text-[11px] font-bold shrink-0">Choose Photo</span>
+                        <span class="px-2.5 py-1.5 rounded-lg bg-orange-500 text-white text-[11px] font-bold shrink-0 self-start sm:self-center">Choose Photo</span>
                       </label>
 
-                      <div id="vnd-p-preview-wrap" class="hidden mt-2.5 p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 flex items-center justify-between gap-3">
+                      <div id="vnd-p-preview-wrap" class="hidden mt-2.5 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                         <div class="flex items-center gap-2.5 min-w-0">
                           <img id="vnd-p-preview-img" src="" alt="Uploaded product preview" class="w-16 h-12 rounded-lg object-cover border border-slate-200 dark:border-slate-700 shrink-0">
                           <span class="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 truncate">Ready to publish</span>
                         </div>
-                        <button type="button" id="vnd-p-clear-btn" class="px-2.5 py-1 rounded border border-red-300 text-red-600 text-[11px] font-bold cursor-pointer shrink-0">Remove</button>
+                        <button type="button" id="vnd-p-clear-btn" class="px-2.5 py-1 rounded border border-red-300 text-red-600 text-[11px] font-bold cursor-pointer shrink-0 self-start sm:self-center">Remove</button>
                       </div>
                     </div>
                     <div>
@@ -6121,7 +6121,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
                 <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6">
                   <h2 class="text-base font-black text-slate-950 dark:text-white">Request Balance Withdrawal</h2>
                   <form id="vnd-wd-form" class="mt-3 space-y-3">
-                    <div class="grid grid-cols-2 gap-3">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
                         <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Amount (₦) *</label>
                         <input type="number" id="vnd-wd-amt" required min="1000" max="${Number(user.balance || 0)}" placeholder="10000" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono text-slate-900 dark:text-white">
@@ -6148,11 +6148,11 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
                       const stCls = st === 'confirmed' ? 'bg-emerald-500/15 text-emerald-600' : st === 'rejected' ? 'bg-red-500/15 text-red-500' : 'bg-amber-500/15 text-amber-600';
                       return `
                         <div class="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 text-xs space-y-1">
-                          <div class="flex items-center justify-between gap-2">
-                            <span class="font-extrabold text-slate-950 dark:text-white truncate">${escapeHtml(ord.productTitle)} (×${Number(ord.qty || 1)})</span>
-                            <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase ${stCls}">${stLabel}</span>
+                          <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span class="font-extrabold text-slate-950 dark:text-white min-w-0 break-words">${escapeHtml(ord.productTitle)} (×${Number(ord.qty || 1)})</span>
+                            <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase shrink-0 ${stCls}">${stLabel}</span>
                           </div>
-                          <p class="text-[11px] text-slate-500 dark:text-slate-400">Buyer: ${escapeHtml(ord.customerName)} · ${escapeHtml(ord.customerLocation || '')} · Paid: <span class="font-mono">₦${Number(ord.total || 0).toLocaleString()}</span> · Your Payout: <strong class="font-mono text-emerald-600 dark:text-emerald-400">₦${Number(ord.vendorShare || 0).toLocaleString()}</strong></p>
+                          <p class="text-[11px] text-slate-500 dark:text-slate-400 break-words">Buyer: ${escapeHtml(ord.customerName)} · ${escapeHtml(ord.customerLocation || '')} · Paid: <span class="font-mono">₦${Number(ord.total || 0).toLocaleString()}</span> · Your Payout: <strong class="font-mono text-emerald-600 dark:text-emerald-400">₦${Number(ord.vendorShare || 0).toLocaleString()}</strong></p>
                         </div>
                       `;
                     }).join('')}
@@ -6165,15 +6165,15 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
                     ${myProds.length === 0 ? `<p class="text-xs text-slate-500">No products published yet.</p>` : myProds.map(p => {
                       const vBase = Number(p.vendorPrice || Math.round(Number(p.price || 0) / 1.10));
                       return `
-                        <div class="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
+                        <div class="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                           <div class="flex items-center gap-3 min-w-0">
                             <div class="w-12 h-10 rounded-lg overflow-hidden shrink-0 bg-slate-100 dark:bg-slate-800">${renderProductMediaHtml(p.image, p.title, p.category, true)}</div>
                             <div class="min-w-0">
-                              <p class="text-xs font-extrabold text-slate-900 dark:text-white truncate">${escapeHtml(p.title)}</p>
-                              <p class="text-[11px] font-mono text-orange-500 font-bold">Market: ₦${Number(p.price).toLocaleString()} · <span class="text-emerald-600">Your Payout: ₦${vBase.toLocaleString()}</span> · <span class="${p.status === 'published' ? 'text-emerald-600' : 'text-red-500'}">${escapeHtml(p.status)}</span></p>
+                              <p class="text-xs font-extrabold text-slate-900 dark:text-white break-words">${escapeHtml(p.title)}</p>
+                              <p class="text-[11px] font-mono text-orange-500 font-bold break-words">Market: ₦${Number(p.price).toLocaleString()} · <span class="text-emerald-600">Your Payout: ₦${vBase.toLocaleString()}</span> · <span class="${p.status === 'published' ? 'text-emerald-600' : 'text-red-500'}">${escapeHtml(p.status)}</span></p>
                             </div>
                           </div>
-                          <button type="button" data-vnd-del-prod="${escapeHtml(p.id)}" class="px-2.5 py-1 rounded border border-red-300 text-red-600 text-[11px] font-bold cursor-pointer">Delete</button>
+                          <button type="button" data-vnd-del-prod="${escapeHtml(p.id)}" class="px-2.5 py-1 rounded border border-red-300 text-red-600 text-[11px] font-bold cursor-pointer shrink-0 self-start sm:self-center">Delete</button>
                         </div>
                       `;
                     }).join('')}
@@ -6184,12 +6184,12 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
                   <h2 class="text-base font-black text-slate-950 dark:text-white mb-3">My Withdrawal History</h2>
                   <div class="space-y-2">
                     ${myWds.length === 0 ? `<p class="text-xs text-slate-500">No withdrawal requests submitted yet.</p>` : myWds.map(w => `
-                      <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 flex items-center justify-between text-xs">
-                        <div>
-                          <span class="font-bold text-slate-900 dark:text-white">${escapeHtml(w.bank)}</span>
+                      <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                        <div class="min-w-0">
+                          <span class="font-bold text-slate-900 dark:text-white break-words block">${escapeHtml(w.bank)}</span>
                           <span class="block text-[11px] text-slate-500">${escapeHtml(w.createdAt)}</span>
                         </div>
-                        <div class="text-right">
+                        <div class="text-left sm:text-right shrink-0">
                           <span class="font-mono font-bold text-slate-900 dark:text-white">₦${Number(w.amount).toLocaleString()}</span>
                           <span class="block text-[11px] font-bold uppercase ${w.status === 'approved' ? 'text-emerald-600' : w.status === 'rejected' ? 'text-red-500' : 'text-amber-600'}">${escapeHtml(w.status)}</span>
                         </div>
@@ -6423,14 +6423,14 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
                       const { amt, partner, adm } = splitScoutRec(p);
                       return `
                         <div class="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 text-xs space-y-1.5">
-                          <div class="flex items-center justify-between gap-2">
-                            <span class="font-extrabold text-slate-950 dark:text-white truncate">${escapeHtml(p.studentName)} → ${escapeHtml(p.scoutName)}</span>
+                          <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span class="font-extrabold text-slate-950 dark:text-white min-w-0 break-words">${escapeHtml(p.studentName)} → ${escapeHtml(p.scoutName)}</span>
                             <span class="font-mono font-black text-sky-600 dark:text-sky-400 shrink-0">₦${amt.toLocaleString()}</span>
                           </div>
-                          <p class="text-[11px] font-mono text-indigo-600 dark:text-indigo-400">Scout Payout: ₦${partner.toLocaleString()} + 10% Admin: ₦${adm.toLocaleString()}</p>
-                          <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">Ref: ${escapeHtml(p.paymentRef)} · ${escapeHtml(p.studentPhone || '')}</p>
+                          <p class="text-[11px] font-mono text-indigo-600 dark:text-indigo-400 break-words">Scout Payout: ₦${partner.toLocaleString()} + 10% Admin: ₦${adm.toLocaleString()}</p>
+                          <p class="text-[11px] text-slate-500 dark:text-slate-400 break-words">Ref: ${escapeHtml(p.paymentRef)} · ${escapeHtml(p.studentPhone || '')}</p>
                           ${st === 'pending_confirmation' ? `
-                            <div class="flex gap-2 pt-1">
+                            <div class="flex flex-wrap gap-2 pt-1">
                               <button type="button" data-sa-unlock-act="confirmed" data-unlock-id="${escapeHtml(p.id)}" class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold cursor-pointer">Confirm &amp; Release Split ✓</button>
                               <button type="button" data-sa-unlock-act="rejected" data-unlock-id="${escapeHtml(p.id)}" class="px-3 py-1 rounded-lg bg-red-600 hover:bg-red-700 text-white text-[11px] font-bold cursor-pointer">Reject ✕</button>
                             </div>
@@ -6449,7 +6449,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
                       <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Scout Full Name *</label>
                       <input type="text" id="sct-a-name" required placeholder="e.g., Ebiere Johnson (Campus Scout)" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
                     </div>
-                    <div class="grid grid-cols-2 gap-3">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
                         <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">University / Campus *</label>
                         <input type="text" id="sct-a-uni" required placeholder="e.g., NDU / Amassoma" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
@@ -6459,7 +6459,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
                         <input type="text" id="sct-a-spec" required placeholder="Clearance & Lodge Guide" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
                       </div>
                     </div>
-                    <div class="grid grid-cols-2 gap-3">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
                         <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Phone / WhatsApp *</label>
                         <input type="tel" id="sct-a-phone" required placeholder="+234 806 000 0000" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
@@ -6476,7 +6476,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
                       <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Short Bio *</label>
                       <textarea id="sct-a-bio" rows="2" required placeholder="Clearance experience &amp; offices covered..." class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white"></textarea>
                     </div>
-                    <div class="grid grid-cols-3 gap-2">
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
                       <div>
                         <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Opening (₦)</label>
                         <input type="number" id="sct-a-bal" value="0" min="0" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono text-slate-900 dark:text-white">
@@ -6510,24 +6510,24 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
                       return `
                         <div class="p-4 rounded-xl border ${isPendingPay ? 'border-amber-400 bg-amber-500/5' : 'border-slate-200 dark:border-slate-800'} space-y-2.5">
                           <div class="flex flex-wrap items-start justify-between gap-2">
-                            <div>
-                              <p class="text-xs font-extrabold text-slate-950 dark:text-white">${escapeHtml(req.fresherName)} · <span class="text-sky-600 dark:text-sky-400">${escapeHtml(req.university)}</span></p>
-                              <p class="text-[11px] text-slate-500 dark:text-slate-400">${escapeHtml(req.faculty)} · ${escapeHtml(req.phone)} · ${escapeHtml(req.preferredDate)}</p>
+                            <div class="min-w-0">
+                              <p class="text-xs font-extrabold text-slate-950 dark:text-white break-words">${escapeHtml(req.fresherName)} · <span class="text-sky-600 dark:text-sky-400">${escapeHtml(req.university)}</span></p>
+                              <p class="text-[11px] text-slate-500 dark:text-slate-400 break-words">${escapeHtml(req.faculty)} · ${escapeHtml(req.phone)} · ${escapeHtml(req.preferredDate)}</p>
                             </div>
-                            <span class="px-2 py-0.5 rounded text-[10px] font-extrabold uppercase ${isDone ? 'bg-emerald-500/15 text-emerald-600' : isRejectedPay ? 'bg-red-500/15 text-red-500' : isPendingPay ? 'bg-amber-500/15 text-amber-600' : assigned ? 'bg-sky-500/15 text-sky-600' : 'bg-amber-500/15 text-amber-600'}">
+                            <span class="px-2 py-0.5 rounded text-[10px] font-extrabold uppercase shrink-0 ${isDone ? 'bg-emerald-500/15 text-emerald-600' : isRejectedPay ? 'bg-red-500/15 text-red-500' : isPendingPay ? 'bg-amber-500/15 text-amber-600' : assigned ? 'bg-sky-500/15 text-sky-600' : 'bg-amber-500/15 text-amber-600'}">
                               ${isDone ? 'Completed' : isRejectedPay ? 'Rejected' : isPendingPay ? 'Pending Admin Confirmation' : assigned ? `Assigned: ${escapeHtml(assigned.name.split(' ')[0])}` : 'Confirmed · Needs Assignment'}
                             </span>
                           </div>
-                          <p class="text-xs text-slate-700 dark:text-slate-300"><strong>Task:</strong> ${escapeHtml(req.task)}${req.notes ? ` — ${escapeHtml(req.notes)}` : ''}</p>
-                          <p class="text-[11px] font-mono text-emerald-600 dark:text-emerald-400">₦${amt.toLocaleString()} (Scout: ₦${partner.toLocaleString()} + 10% Admin: ₦${adm.toLocaleString()}) · Ref: ${escapeHtml(req.paymentRef)}</p>
+                          <p class="text-xs text-slate-700 dark:text-slate-300 break-words"><strong>Task:</strong> ${escapeHtml(req.task)}${req.notes ? ` — ${escapeHtml(req.notes)}` : ''}</p>
+                          <p class="text-[11px] font-mono text-emerald-600 dark:text-emerald-400 break-words">₦${amt.toLocaleString()} (Scout: ₦${partner.toLocaleString()} + 10% Admin: ₦${adm.toLocaleString()}) · Ref: ${escapeHtml(req.paymentRef)}</p>
                           ${isPendingPay ? `
-                            <div class="flex gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                            <div class="flex flex-wrap gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
                               <button type="button" data-sa-book-act="confirmed" data-book-id="${escapeHtml(req.id)}" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold cursor-pointer">${req.assignedScoutId ? 'Confirm &amp; Release Split ✓' : 'Confirm Payment ✓'}</button>
                               <button type="button" data-sa-book-act="rejected" data-book-id="${escapeHtml(req.id)}" class="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-[11px] font-bold cursor-pointer">Reject ✕</button>
                             </div>
                           ` : (!isDone && !isRejectedPay) ? `
                             <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-                              <select class="sct-assign-select px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-[11px] text-slate-900 dark:text-white" data-req-id="${escapeHtml(req.id)}">
+                              <select class="sct-assign-select px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-[11px] text-slate-900 dark:text-white max-w-full" data-req-id="${escapeHtml(req.id)}">
                                 <option value="">Assign Scout...</option>
                                 ${scouts.map(sc => `<option value="${escapeHtml(sc.id)}" ${req.assignedScoutId === sc.id ? 'selected' : ''}>${escapeHtml(sc.name)} (${escapeHtml(sc.location)})</option>`).join('')}
                               </select>
@@ -6551,17 +6551,17 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
                         <div class="flex items-start gap-3 min-w-0">
                           ${renderAvatarBoxHtml(s.avatar, s.name, 'w-11 h-11 rounded-xl shrink-0 border border-slate-200 dark:border-slate-700', 'text-xs bg-sky-600')}
                           <div class="min-w-0">
-                            <p class="text-sm font-extrabold text-slate-950 dark:text-white truncate">${escapeHtml(s.name)}</p>
-                            <p class="text-[11px] text-slate-500 dark:text-slate-400">${escapeHtml(s.location)} · Published: <strong class="font-mono text-sky-600 dark:text-sky-400">₦${pubFee.toLocaleString()}</strong> (Base: ₦${baseFee.toLocaleString()})</p>
-                            <p class="text-[11px] text-slate-500 dark:text-slate-400">Login: <strong class="text-slate-800 dark:text-slate-200 font-mono">${escapeHtml(s.loginName)}</strong> / <strong class="text-sky-600 dark:text-sky-400 font-mono">${escapeHtml(s.code)}</strong> · Earnings: <strong class="text-emerald-600 dark:text-emerald-400 font-mono">₦${Number(s.balance || 0).toLocaleString()}</strong></p>
+                            <p class="text-sm font-extrabold text-slate-950 dark:text-white break-words">${escapeHtml(s.name)}</p>
+                            <p class="text-[11px] text-slate-500 dark:text-slate-400 break-words">${escapeHtml(s.location)} · Published: <strong class="font-mono text-sky-600 dark:text-sky-400">₦${pubFee.toLocaleString()}</strong> (Base: ₦${baseFee.toLocaleString()})</p>
+                            <p class="text-[11px] text-slate-500 dark:text-slate-400 break-words">Login: <strong class="text-slate-800 dark:text-slate-200 font-mono">${escapeHtml(s.loginName)}</strong> / <strong class="text-sky-600 dark:text-sky-400 font-mono">${escapeHtml(s.code)}</strong> · Earnings: <strong class="text-emerald-600 dark:text-emerald-400 font-mono">₦${Number(s.balance || 0).toLocaleString()}</strong></p>
                           </div>
                         </div>
-                        <div class="flex flex-wrap items-center gap-2 shrink-0">
-                          <button type="button" data-sct-toggle="${escapeHtml(s.id)}" class="px-2.5 py-1.5 rounded-lg border text-[11px] font-bold cursor-pointer ${s.active !== false ? 'border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300' : 'border-emerald-500 text-emerald-600'}">
+                        <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                          <button type="button" data-sct-toggle="${escapeHtml(s.id)}" class="px-2.5 py-1.5 rounded-lg border text-[11px] font-bold cursor-pointer shrink-0 ${s.active !== false ? 'border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300' : 'border-emerald-500 text-emerald-600'}">
                             ${s.active !== false ? 'Hide' : 'Publish'}
                           </button>
-                          <form class="sct-update-bal-form flex flex-wrap items-center gap-2 shrink-0" data-scout-id="${escapeHtml(s.id)}">
-                            <input type="text" name="note" placeholder="Payout note (optional)" class="w-32 px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-[11px] text-slate-900 dark:text-white">
+                          <form class="sct-update-bal-form flex flex-wrap items-center gap-2 flex-1 sm:flex-initial" data-scout-id="${escapeHtml(s.id)}">
+                            <input type="text" name="note" placeholder="Payout note (optional)" class="flex-1 min-w-[130px] sm:w-32 px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-[11px] text-slate-900 dark:text-white">
                             <input type="number" name="newBal" value="${Number(s.balance || 0)}" min="0" class="w-24 px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono font-bold text-slate-900 dark:text-white">
                             <button type="submit" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer whitespace-nowrap">Update</button>
                           </form>
@@ -6577,17 +6577,17 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
                   ${deskSubmissions.length === 0 ? `<p class="text-xs text-slate-500">No STS, jobs, or inquiry forms submitted yet.</p>` : `
                     <div class="space-y-2.5 max-h-60 overflow-y-auto pr-1">
                       ${deskSubmissions.map(sub => `
-                        <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3 text-xs">
-                          <div class="min-w-0">
-                            <p class="font-extrabold text-slate-950 dark:text-white truncate">[${escapeHtml(String(sub.serviceType || '').toUpperCase())}] ${escapeHtml(sub.studentName)} · ${escapeHtml(sub.school)}</p>
-                            <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">${escapeHtml(sub.phone)} · ${escapeHtml(sub.summary)}</p>
+                        <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
+                          <div class="min-w-0 flex-1">
+                            <p class="font-extrabold text-slate-950 dark:text-white break-words">[${escapeHtml(String(sub.serviceType || '').toUpperCase())}] ${escapeHtml(sub.studentName)} · ${escapeHtml(sub.school)}</p>
+                            <p class="text-[11px] text-slate-500 dark:text-slate-400 break-words">${escapeHtml(sub.phone)} · ${escapeHtml(sub.summary)}</p>
                           </div>
                           ${sub.status === 'pending_review' ? `
-                            <div class="flex gap-1.5 shrink-0">
+                            <div class="flex gap-1.5 shrink-0 self-start sm:self-center">
                               <button type="button" data-sub-act="confirmed" data-sub-id="${escapeHtml(sub.id)}" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-bold cursor-pointer">Review ✓</button>
                               <button type="button" data-sub-act="rejected" data-sub-id="${escapeHtml(sub.id)}" class="px-2.5 py-1 rounded-lg bg-red-600 text-white text-[11px] font-bold cursor-pointer">✕</button>
                             </div>
-                          ` : `<span class="text-[10px] font-bold uppercase ${sub.status === 'confirmed' ? 'text-emerald-600' : 'text-red-500'}">${escapeHtml(sub.status)}</span>`}
+                          ` : `<span class="text-[10px] font-bold uppercase shrink-0 ${sub.status === 'confirmed' ? 'text-emerald-600' : 'text-red-500'}">${escapeHtml(sub.status)}</span>`}
                         </div>
                       `).join('')}
                     </div>
@@ -6919,7 +6919,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
                 </div>
               </div>
               <form id="sct-fee-form" class="flex flex-col sm:flex-row sm:items-center gap-3">
-                <div class="sm:w-56">
+                <div class="w-full sm:w-56">
                   <input type="number" id="sct-my-base-fee" required min="500" value="${sBase}" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono font-bold text-slate-900 dark:text-white">
                 </div>
                 <div id="sct-my-fee-preview" class="flex-1 px-3 py-2 rounded-lg bg-sky-500/10 border border-sky-500/25 text-xs font-semibold text-sky-700 dark:text-sky-300">
@@ -6946,17 +6946,17 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
                     const isDone = req.status === 'completed';
                     return `
                       <div class="p-4 rounded-xl border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                        <div class="space-y-1">
+                        <div class="space-y-1 min-w-0 flex-1">
                           <div class="flex flex-wrap items-center gap-2">
                             <span class="text-xs font-extrabold text-slate-950 dark:text-white">${escapeHtml(req.fresherName)}</span>
                             <span class="text-[11px] font-bold text-sky-600 dark:text-sky-400">${escapeHtml(req.university)}</span>
                             <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase ${isDone ? 'bg-emerald-500/15 text-emerald-600' : 'bg-sky-500/15 text-sky-600'}">${isDone ? 'Completed' : 'Confirmed · Ready'}</span>
                           </div>
-                          <p class="text-xs text-slate-700 dark:text-slate-300">${escapeHtml(req.task)} · <span class="text-slate-500">${escapeHtml(req.faculty)}</span></p>
-                          <p class="text-[11px] text-slate-500 dark:text-slate-400">Phone: <strong class="font-mono text-slate-800 dark:text-slate-200">${escapeHtml(req.phone)}</strong> · Window: ${escapeHtml(req.preferredDate)}</p>
+                          <p class="text-xs text-slate-700 dark:text-slate-300 break-words">${escapeHtml(req.task)} · <span class="text-slate-500">${escapeHtml(req.faculty)}</span></p>
+                          <p class="text-[11px] text-slate-500 dark:text-slate-400 break-words">Phone: <strong class="font-mono text-slate-800 dark:text-slate-200">${escapeHtml(req.phone)}</strong> · Window: ${escapeHtml(req.preferredDate)}</p>
                         </div>
                         ${!isDone ? `
-                          <button type="button" data-scout-done="${escapeHtml(req.id)}" class="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer whitespace-nowrap shrink-0">
+                          <button type="button" data-scout-done="${escapeHtml(req.id)}" class="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer whitespace-nowrap shrink-0 self-start sm:self-center">
                             Mark Completed ✓
                           </button>
                         ` : ''}
@@ -7097,7 +7097,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
                     <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Helper Full Name &amp; Degree *</label>
                     <input type="text" id="pha-name" required placeholder="e.g., Dr. Grace Nwosu" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
                   </div>
-                  <div class="grid grid-cols-2 gap-3">
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Campus / Location *</label>
                       <input type="text" id="pha-campus" required placeholder="e.g., NDU / Amassoma" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
@@ -7110,7 +7110,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
                   <div id="pha-fee-preview" class="p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/25 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
                     Published Student Fee (+10%): <strong class="font-mono">₦5,500</strong> · Helper Gets: <strong class="font-mono">₦5,000</strong> · Admin 10%: <strong class="font-mono">₦500</strong>
                   </div>
-                  <div class="grid grid-cols-2 gap-3">
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Phone / WhatsApp *</label>
                       <input type="tel" id="pha-phone" required placeholder="+234 803 123 4567" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
@@ -7135,7 +7135,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
                     <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Short Bio *</label>
                     <textarea id="pha-bio" rows="2" required placeholder="Experience and departments covered..." class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white"></textarea>
                   </div>
-                  <div class="grid grid-cols-2 gap-3">
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Login Name *</label>
                       <input type="text" id="pha-login" required placeholder="grace" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
@@ -7162,19 +7162,19 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
                         const { amt, partner, adm } = splitHelperRec(p);
                         return `
                           <div class="p-3 rounded-xl ${st === 'pending_confirmation' ? 'bg-amber-500/10 border-amber-500/30' : 'bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-800'} border space-y-2 text-xs">
-                            <div class="flex items-center justify-between gap-3">
-                              <div class="min-w-0">
-                                <p class="font-extrabold text-slate-900 dark:text-white truncate">${escapeHtml(p.studentName)} → ${escapeHtml(p.helperName)}</p>
-                                <p class="text-[11px] font-mono text-indigo-600 dark:text-indigo-400">Helper Share: ₦${partner.toLocaleString()} + 10% Admin: ₦${adm.toLocaleString()}</p>
-                                <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">Ref: ${escapeHtml(p.paymentRef)} · ${escapeHtml(p.studentPhone || '')} · ${escapeHtml(p.createdAt)}</p>
+                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                              <div class="min-w-0 flex-1">
+                                <p class="font-extrabold text-slate-900 dark:text-white break-words">${escapeHtml(p.studentName)} → ${escapeHtml(p.helperName)}</p>
+                                <p class="text-[11px] font-mono text-indigo-600 dark:text-indigo-400 break-words">Helper Share: ₦${partner.toLocaleString()} + 10% Admin: ₦${adm.toLocaleString()}</p>
+                                <p class="text-[11px] text-slate-500 dark:text-slate-400 break-words">Ref: ${escapeHtml(p.paymentRef)} · ${escapeHtml(p.studentPhone || '')} · ${escapeHtml(p.createdAt)}</p>
                               </div>
-                              <div class="text-right shrink-0">
+                              <div class="text-left sm:text-right shrink-0">
                                 <span class="font-mono font-black text-emerald-600 dark:text-emerald-400 block">₦${amt.toLocaleString()}</span>
                                 <span class="text-[10px] font-bold uppercase ${st === 'confirmed' ? 'text-emerald-600' : st === 'rejected' ? 'text-red-500' : 'text-amber-600'}">${escapeHtml(st.replace('_', ' '))}</span>
                               </div>
                             </div>
                             ${st === 'pending_confirmation' ? `
-                              <div class="flex gap-2 pt-1">
+                              <div class="flex flex-wrap gap-2 pt-1">
                                 <button type="button" data-pha-unlock-act="confirmed" data-unlock-id="${escapeHtml(p.id)}" class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold cursor-pointer">Confirm &amp; Release Split ✓</button>
                                 <button type="button" data-pha-unlock-act="rejected" data-unlock-id="${escapeHtml(p.id)}" class="px-3 py-1 rounded-lg bg-red-600 hover:bg-red-700 text-white text-[11px] font-bold cursor-pointer">Reject ✕</button>
                               </div>
@@ -7194,16 +7194,16 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
                       const pubFee = Number(h.unlockFee || 5500);
                       const baseFee = Number(h.baseFee || Math.round(pubFee / 1.10));
                       return `
-                        <div class="p-4 rounded-xl border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
-                          <div class="flex items-center gap-3 min-w-0">
+                        <div class="p-4 rounded-xl border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                          <div class="flex items-start gap-3 min-w-0 flex-1">
                             ${renderAvatarBoxHtml(h.photo, h.name, 'w-12 h-12 rounded-xl shrink-0 border border-slate-200 dark:border-slate-700', 'text-xs bg-emerald-600')}
                             <div class="min-w-0">
-                              <p class="text-xs font-extrabold text-slate-900 dark:text-white truncate">${escapeHtml(h.name)}</p>
-                              <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">${escapeHtml(h.campus)} · Published ₦${pubFee.toLocaleString()} (Base ₦${baseFee.toLocaleString()}) · ${(h.reviews || []).length} reviews</p>
-                              ${acc ? `<p class="text-[11px] font-mono text-emerald-600 dark:text-emerald-400 font-bold">Login: ${escapeHtml(acc.loginName)} / ${escapeHtml(acc.code)} · Wallet: ₦${Number(acc.balance || 0).toLocaleString()}</p>` : ''}
+                              <p class="text-xs font-extrabold text-slate-900 dark:text-white break-words">${escapeHtml(h.name)}</p>
+                              <p class="text-[11px] text-slate-500 dark:text-slate-400 break-words">${escapeHtml(h.campus)} · Published ₦${pubFee.toLocaleString()} (Base ₦${baseFee.toLocaleString()}) · ${(h.reviews || []).length} reviews</p>
+                              ${acc ? `<p class="text-[11px] font-mono text-emerald-600 dark:text-emerald-400 font-bold break-words">Login: ${escapeHtml(acc.loginName)} / ${escapeHtml(acc.code)} · Wallet: ₦${Number(acc.balance || 0).toLocaleString()}</p>` : ''}
                             </div>
                           </div>
-                          <button type="button" data-pha-toggle="${escapeHtml(h.id)}" class="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${h.active !== false ? 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200' : 'bg-emerald-600 text-white'}">
+                          <button type="button" data-pha-toggle="${escapeHtml(h.id)}" class="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer shrink-0 self-start sm:self-center ${h.active !== false ? 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200' : 'bg-emerald-600 text-white'}">
                             ${h.active !== false ? 'Hide' : 'Publish'}
                           </button>
                         </div>
@@ -7217,17 +7217,17 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
                   ${projectDesks.length === 0 ? `<p class="text-xs text-slate-500">No project work desk requests received yet.</p>` : `
                     <div class="space-y-2.5 max-h-56 overflow-y-auto pr-1">
                       ${projectDesks.map(sub => `
-                        <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3 text-xs">
-                          <div class="min-w-0">
-                            <p class="font-extrabold text-slate-950 dark:text-white truncate">${escapeHtml(sub.studentName)} · ${escapeHtml(sub.school)}</p>
-                            <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">${escapeHtml(sub.phone)} · ${escapeHtml(sub.summary)}</p>
+                        <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
+                          <div class="min-w-0 flex-1">
+                            <p class="font-extrabold text-slate-950 dark:text-white break-words">${escapeHtml(sub.studentName)} · ${escapeHtml(sub.school)}</p>
+                            <p class="text-[11px] text-slate-500 dark:text-slate-400 break-words">${escapeHtml(sub.phone)} · ${escapeHtml(sub.summary)}</p>
                           </div>
                           ${sub.status === 'pending_review' ? `
-                            <div class="flex gap-1.5 shrink-0">
+                            <div class="flex gap-1.5 shrink-0 self-start sm:self-center">
                               <button type="button" data-sub-act="confirmed" data-sub-id="${escapeHtml(sub.id)}" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-bold cursor-pointer">Review ✓</button>
                               <button type="button" data-sub-act="rejected" data-sub-id="${escapeHtml(sub.id)}" class="px-2.5 py-1 rounded-lg bg-red-600 text-white text-[11px] font-bold cursor-pointer">✕</button>
                             </div>
-                          ` : `<span class="text-[10px] font-bold uppercase ${sub.status === 'confirmed' ? 'text-emerald-600' : 'text-red-500'}">${escapeHtml(sub.status)}</span>`}
+                          ` : `<span class="text-[10px] font-bold uppercase shrink-0 ${sub.status === 'confirmed' ? 'text-emerald-600' : 'text-red-500'}">${escapeHtml(sub.status)}</span>`}
                         </div>
                       `).join('')}
                     </div>
@@ -7388,9 +7388,9 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
               <div class="lg:col-span-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 space-y-4">
                 <div class="flex items-center gap-4">
                   ${renderAvatarBoxHtml(helper ? helper.photo : user.avatar, user.name, 'w-16 h-16 rounded-2xl shrink-0', 'text-lg bg-emerald-600')}
-                  <div>
-                    <h2 class="text-base font-black text-slate-950 dark:text-white">${escapeHtml(helper ? helper.name : user.name)}</h2>
-                    <p class="text-xs text-emerald-600 dark:text-emerald-400 font-bold">${escapeHtml(helper ? helper.campus : user.location)}</p>
+                  <div class="min-w-0">
+                    <h2 class="text-base font-black text-slate-950 dark:text-white break-words">${escapeHtml(helper ? helper.name : user.name)}</h2>
+                    <p class="text-xs text-emerald-600 dark:text-emerald-400 font-bold break-words">${escapeHtml(helper ? helper.campus : user.location)}</p>
                   </div>
                 </div>
                 <form id="ph-profile-form" class="space-y-3">
@@ -7420,11 +7420,11 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
                 <div class="space-y-3">
                   ${reviews.length === 0 ? `<p class="text-xs text-slate-500">No student reviews yet.</p>` : reviews.map(r => `
                     <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800">
-                      <div class="flex items-center justify-between">
+                      <div class="flex flex-wrap items-center justify-between gap-2">
                         <span class="text-xs font-extrabold text-slate-900 dark:text-white">${escapeHtml(r.author)}</span>
                         <span class="text-xs text-amber-500 font-bold">${renderStars(r.rating)}</span>
                       </div>
-                      <p class="text-xs text-slate-600 dark:text-slate-300 mt-1">${escapeHtml(r.text)}</p>
+                      <p class="text-xs text-slate-600 dark:text-slate-300 mt-1 break-words">${escapeHtml(r.text)}</p>
                     </div>
                   `).join('')}
                 </div>
