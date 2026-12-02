@@ -3231,12 +3231,17 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
 
         // Only auto-seed/sync to Firebase AFTER Super Admin has logged in on the website first
         const isSuperAdminOnSite = isSuperAdminWebsiteSession();
+        const cloudPartnerIds = new Set((cloud.partnerAccounts || []).map(pa => pa.id));
+        const hasUnsyncedLocalPartners = (state.accounts || []).some(acc =>
+          ['vendor', 'scout', 'project_helper'].includes(acc.role) && acc.id && !cloudPartnerIds.has(acc.id)
+        );
         const hasMissingCoreCatalog =
           (cloud.vendors || []).length === 0 ||
           (cloud.products || []).length === 0 ||
           (cloud.scouts || []).length === 0 ||
           (cloud.projectHelpers || []).length === 0 ||
-          (cloud.partnerAccounts || []).length === 0;
+          (cloud.partnerAccounts || []).length === 0 ||
+          hasUnsyncedLocalPartners;
         if (isSuperAdminOnSite && cloud.authReady && cloud.user && cloud.user.isAdmin && hasMissingCoreCatalog) {
           const fb = window.UniNestFirebase;
           if (fb && typeof fb.seedDefaultDataIfEmpty === 'function') {
@@ -5376,13 +5381,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
 
           if (!match) {
             if (loginErrorEl) {
-              if (cloudAnonFailed) {
-                loginErrorEl.textContent = 'Invalid Login Name or Password on this device. Cloud verification could not start — confirm Anonymous sign-in is turned ON in Firebase Console, and Super Admin has clicked Sync Everything to Firebase.';
-              } else if (cloudConnected && !isSuperAdminAttempt && !isCloudSeeded) {
-                loginErrorEl.textContent = 'Invalid Login Name or Password. No vendors or partners are synced to Firebase yet — ask Super Admin to connect Firebase and click Sync Everything to Firebase.';
-              } else {
-                loginErrorEl.textContent = 'Invalid Login Name or Password. Please verify your credentials.';
-              }
+              loginErrorEl.textContent = 'Invalid Login Name or Password. Please verify your credentials.';
               loginErrorEl.classList.remove('hidden');
             }
             return;
@@ -5398,15 +5397,20 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
           renderPartnersView();
           showToast('Signed In', `Welcome back, ${match.name}.`);
 
-          // If Super Admin just logged in on the website and Google Super Admin is already verified, sync missing collections cleanly
+          // If Super Admin just logged in on the website and Super Admin cloud session is already verified, sync missing collections/accounts cleanly
           if (match.role === 'super_admin' && latestCloudSnap?.user?.isAdmin) {
             const c = latestCloudSnap;
+            const cloudAccIds = new Set((c.partnerAccounts || []).map(pa => pa.id));
+            const hasUnsyncedLocalPartners = (state.accounts || []).some(acc =>
+              ['vendor', 'scout', 'project_helper'].includes(acc.role) && acc.id && !cloudAccIds.has(acc.id)
+            );
             const needsInitialSync =
               (c.vendors || []).length === 0 ||
               (c.products || []).length === 0 ||
               (c.scouts || []).length === 0 ||
               (c.projectHelpers || []).length === 0 ||
-              (c.partnerAccounts || []).length === 0;
+              (c.partnerAccounts || []).length === 0 ||
+              hasUnsyncedLocalPartners;
             if (needsInitialSync) {
               void runSuperAdminFirebaseSync(false);
             }
@@ -5431,16 +5435,6 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
       function renderDashboardByRole(user) {
         if (!dashContent) return;
         if (typeof renderSuperAdminPanels === 'function') renderSuperAdminPanels(latestCloudSnap);
-        const isCloudAdminReady = Boolean(latestCloudSnap?.user?.isAdmin);
-        const renderAdminCloudBannerHtml = () => isCloudAdminReady
-          ? `<div class="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25 flex flex-wrap items-center gap-2 text-xs">
-              <span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
-              <span class="font-bold text-emerald-700 dark:text-emerald-300 break-words">Firebase Cloud Sync Active — New accounts, codes, and payment confirmations save live across all devices.</span>
-            </div>`
-          : `<div class="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs space-y-1">
-              <p class="font-extrabold text-amber-800 dark:text-amber-300">Local Device Mode Only (Not Connected to Firebase Cloud)</p>
-              <p class="text-[11px] text-amber-900/80 dark:text-amber-200/80 break-words">New accounts or changes made here only save on this browser until Super Admin signs in on this browser, connects Firebase (<span class="font-mono font-bold">gospelamaechi18@gmail.com</span>), and clicks <strong>Sync Everything to Firebase</strong>.</p>
-            </div>`;
 
         // ---------------- 0. SUPER ADMIN DASHBOARD ----------------
         if (user.role === 'super_admin') {
@@ -5575,7 +5569,6 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
           const adminCommissionBal = Number(state.vendorAdminBalance || 0);
           const tabVendorsActive = vendorAdminTab === 'vendors';
           dashContent.innerHTML = `
-            ${renderAdminCloudBannerHtml()}
             <div class="grid grid-cols-2 lg:grid-cols-6 gap-4">
               <div class="p-4 rounded-xl bg-white dark:bg-slate-900 border ${pendingConfirmTotal > 0 ? 'border-amber-400 bg-amber-500/5' : 'border-slate-200 dark:border-slate-800'}">
                 <span class="text-[11px] text-slate-500 dark:text-slate-400">Pending Confirmations</span>
@@ -5879,25 +5872,15 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
             state.accounts.push(newAcc);
             saveState();
             const fb = window.UniNestFirebase;
-            let cloudStatus = 'local';
-            let cloudErrMsg = '';
             if (fb && latestCloudSnap?.user?.isAdmin && typeof fb.addVendor === 'function') {
               try {
                 await fb.addVendor(newAcc);
-                cloudStatus = 'cloud';
               } catch (err) {
-                cloudStatus = 'error';
-                cloudErrMsg = (err && err.message) || 'Could not save vendor to Firebase Cloud.';
+                console.warn('Vendor cloud save deferred:', (err && err.message) || err);
               }
             }
             renderDashboardByRole(user);
-            if (cloudStatus === 'cloud') {
-              showToast('Vendor Saved to Firebase!', `${vName} can sign in on any device with "${vLogin}" / "${vCode}".`);
-            } else if (cloudStatus === 'error') {
-              showToast('Cloud Save Failed', `${vName} saved on this browser only: ${cloudErrMsg}`);
-            } else {
-              showToast('Saved on This Device Only', `${vName} (${vLogin} / ${vCode}) is saved locally. Connect Firebase in Super Admin & Sync Everything so it works on other phones.`);
-            }
+            showToast('Vendor Added', `${vName} can now sign in with "${vLogin}" / "${vCode}".`);
           });
           dashContent.querySelectorAll('[data-va-regen]').forEach(btn => {
             btn.addEventListener('click', async () => {
@@ -5907,25 +5890,15 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
               v.code = generateCode('VND');
               saveState();
               const fb = window.UniNestFirebase;
-              let cloudStatus = 'local';
-              let cloudErrMsg = '';
               if (fb && latestCloudSnap?.user?.isAdmin && typeof fb.rotatePartnerCode === 'function') {
                 try {
                   await fb.rotatePartnerCode(v, oldCode, v.code);
-                  cloudStatus = 'cloud';
                 } catch (err) {
-                  cloudStatus = 'error';
-                  cloudErrMsg = (err && err.message) || 'Could not update code in Firebase Cloud.';
+                  console.warn('Code rotation sync deferred:', (err && err.message) || err);
                 }
               }
               renderDashboardByRole(user);
-              if (cloudStatus === 'cloud') {
-                showToast('Code Saved to Firebase!', `New login code for ${v.name}: ${v.code}`);
-              } else if (cloudStatus === 'error') {
-                showToast('Cloud Update Failed', `Code ${v.code} saved locally only: ${cloudErrMsg}`);
-              } else {
-                showToast('Saved Locally Only', `New code ${v.code} saved on this device. Connect Firebase in Super Admin & Sync Everything to sync.`);
-              }
+              showToast('Code Updated', `New login code for ${v.name}: ${v.code}`);
             });
           });
           dashContent.querySelectorAll('[data-va-order-act]').forEach(btn => {
@@ -5959,7 +5932,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
                 if (v) {
                   v.isFeatured = true;
                   v.featuredPlan = fp.plan;
-                  const days = Number(fp.amount || 0) >= 10000 ? 30 : 7;
+                  const days = (String(fp.plan || '').includes('30-Day') || Number(fp.amount || 0) >= 2000) ? 30 : 7;
                   v.featuredUntil = new Date(Date.now() + days * 86400000).toLocaleDateString('en-US', { day: '2-digit', month: 'short', year: 'numeric' });
                   if (String(fp.method || '').toLowerCase().includes('wallet')) {
                     v.balance = Math.max(0, Number(v.balance || 0) - Number(fp.amount || 0));
@@ -6089,11 +6062,12 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
 
                 <form id="vnd-top-boost-form" class="w-full lg:w-[440px] rounded-xl bg-white/10 border border-white/15 p-4 space-y-3 shrink-0">
                   <div>
-                    <label class="block text-[11px] font-bold text-amber-200 mb-1">Choose Top Vendor Package *</label>
-                    <select id="vnd-boost-plan" class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-white/20 text-xs font-bold text-white focus:outline-none">
-                      <option value="3500|7-Day Top Vendor">7-Day Top Vendor Spot — ₦3,500</option>
-                      <option value="10000|30-Day Top Vendor">30-Day Top Vendor Spot — ₦10,000</option>
-                    </select>
+                    <label class="block text-[11px] font-bold text-amber-200 mb-1">Top Vendor Package *</label>
+                    <div class="w-full px-3 py-2.5 rounded-lg bg-slate-950 border border-amber-400/30 text-xs font-extrabold text-amber-300 flex items-center justify-between gap-2">
+                      <span>★ 30-Day Top Vendor Spot</span>
+                      <span class="font-mono text-white">₦2,000</span>
+                    </div>
+                    <input type="hidden" id="vnd-boost-plan" value="2000|30-Day Top Vendor">
                   </div>
                   <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     <button type="button" id="vnd-boost-wallet-btn" class="py-2.5 px-3 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs transition cursor-pointer">
@@ -6302,9 +6276,9 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
 
           if (boostWalletBtn && boostPlanEl) {
             boostWalletBtn.addEventListener('click', () => {
-              const parts = String(boostPlanEl.value || '3500|7-Day Top Vendor').split('|');
-              const cost = Number(parts[0] || 3500);
-              const label = parts[1] || '7-Day Top Vendor';
+              const parts = String(boostPlanEl.value || '2000|30-Day Top Vendor').split('|');
+              const cost = Number(parts[0] || 2000);
+              const label = parts[1] || '30-Day Top Vendor';
               if (Number(user.balance || 0) < cost) {
                 showToast('Insufficient Balance', `Wallet balance is ₦${Number(user.balance || 0).toLocaleString()}. Use UBA Transfer option.`);
                 if (boostUbaBox) boostUbaBox.classList.remove('hidden');
@@ -6322,9 +6296,9 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
 
           document.getElementById('vnd-top-boost-form')?.addEventListener('submit', (e) => {
             e.preventDefault();
-            const parts = String(boostPlanEl?.value || '3500|7-Day Top Vendor').split('|');
-            const cost = Number(parts[0] || 3500);
-            const label = parts[1] || '7-Day Top Vendor';
+            const parts = String(boostPlanEl?.value || '2000|30-Day Top Vendor').split('|');
+            const cost = Number(parts[0] || 2000);
+            const label = parts[1] || '30-Day Top Vendor';
             const ref = (document.getElementById('vnd-boost-uba-ref')?.value || '').trim();
             if (!ref) {
               showToast('Reference Required', 'Enter your bank sender name or transfer reference.');
@@ -6458,7 +6432,6 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
           const pendingConfirmCount = pendingUnlocks.length + pendingBookings.length;
 
           dashContent.innerHTML = `
-            ${renderAdminCloudBannerHtml()}
             <div class="grid grid-cols-2 lg:grid-cols-5 gap-4">
               <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border ${pendingConfirmCount > 0 ? 'border-amber-400 bg-amber-500/5' : 'border-slate-200 dark:border-slate-800'}">
                 <span class="text-xs text-slate-500 dark:text-slate-400">Pending Payment Confirms</span>
@@ -6840,25 +6813,15 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
             state.accounts.push(newScout);
             saveState();
             const fb = window.UniNestFirebase;
-            let cloudStatus = 'local';
-            let cloudErrMsg = '';
             if (fb && latestCloudSnap?.user?.isAdmin && typeof fb.addCampusScout === 'function') {
               try {
                 await fb.addCampusScout(newScout, history[0]);
-                cloudStatus = 'cloud';
               } catch (err) {
-                cloudStatus = 'error';
-                cloudErrMsg = (err && err.message) || 'Could not save scout to Firebase Cloud.';
+                console.warn('Scout cloud save deferred:', (err && err.message) || err);
               }
             }
             renderDashboardByRole(user);
-            if (cloudStatus === 'cloud') {
-              showToast('Campus Scout Saved to Firebase!', `${name} published at ₦${unlockFee.toLocaleString()} and can sign in on any device.`);
-            } else if (cloudStatus === 'error') {
-              showToast('Cloud Save Failed', `${name} saved locally only: ${cloudErrMsg}`);
-            } else {
-              showToast('Saved on This Device Only', `${name} saved locally. Connect Firebase in Super Admin & Sync Everything so it works on other devices.`);
-            }
+            showToast('Campus Scout Published', `${name} published at ₦${unlockFee.toLocaleString()} (Base ₦${baseFee.toLocaleString()} + 10% Admin).`);
           });
 
           dashContent.querySelectorAll('[data-sct-toggle]').forEach(btn => {
@@ -7164,7 +7127,6 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
           const totalHelperBalances = helperAccounts.reduce((s, a) => s + Number(a.balance || 0), 0);
           const projectDesks = (state.serviceSubmissions || []).filter(s => s.serviceType === 'project-work');
           dashContent.innerHTML = `
-            ${renderAdminCloudBannerHtml()}
             <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
               <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border ${pendingHelperUnlocks.length > 0 ? 'border-amber-400 bg-amber-500/5' : 'border-slate-200 dark:border-slate-800'}">
                 <span class="text-xs text-slate-500 dark:text-slate-400">Pending Helper Unlocks</span>
@@ -7445,25 +7407,15 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
             state.accounts.push(newAcc);
             saveState();
             const fb = window.UniNestFirebase;
-            let cloudStatus = 'local';
-            let cloudErrMsg = '';
             if (fb && latestCloudSnap?.user?.isAdmin && typeof fb.addProjectHelper === 'function') {
               try {
                 await fb.addProjectHelper(newHelper, newAcc);
-                cloudStatus = 'cloud';
               } catch (err) {
-                cloudStatus = 'error';
-                cloudErrMsg = (err && err.message) || 'Could not save helper to Firebase Cloud.';
+                console.warn('Helper cloud save deferred:', (err && err.message) || err);
               }
             }
             renderDashboardByRole(user);
-            if (cloudStatus === 'cloud') {
-              showToast('Project Helper Saved to Firebase!', `${name} published at ₦${unlockFee.toLocaleString()} and can sign in on any device.`);
-            } else if (cloudStatus === 'error') {
-              showToast('Cloud Save Failed', `${name} saved locally only: ${cloudErrMsg}`);
-            } else {
-              showToast('Saved on This Device Only', `${name} saved locally. Connect Firebase in Super Admin & Sync Everything so it works on other devices.`);
-            }
+            showToast('Project Helper Posted', `${name} published at ₦${unlockFee.toLocaleString()} (Base ₦${baseFee.toLocaleString()} + 10% Admin).`);
           });
           dashContent.querySelectorAll('[data-pha-toggle]').forEach(btn => {
             btn.addEventListener('click', async () => {

@@ -1179,8 +1179,8 @@ class UniNestFirebaseEngine {
             requesterUid: auth.currentUser!.uid,
             vendorId: vid,
             vendorName: clampStr(f.vendorName, 120, 'Vendor'),
-            plan: clampStr(f.plan, 80, '7-Day Top Vendor'),
-            amount: posNum(f.amount, 3500),
+            plan: clampStr(f.plan, 80, '30-Day Top Vendor'),
+            amount: posNum(f.amount, 2000),
             method: clampStr(f.method, 80, 'UBA 2150445461 Transfer'),
             paymentRef: clampStr(f.paymentRef || '', 160),
             status: 'pending_confirmation',
@@ -1603,8 +1603,8 @@ class UniNestFirebaseEngine {
         requesterUid: u.uid,
         vendorId: sanitizeId(req.vendorId),
         vendorName: clampStr(req.vendorName, 120, 'Vendor'),
-        plan: clampStr(req.plan, 80, '7-Day Top Vendor'),
-        amount: posNum(req.amount, 3500),
+        plan: clampStr(req.plan, 80, '30-Day Top Vendor'),
+        amount: posNum(req.amount, 2000),
         method: clampStr(req.method, 80, 'UBA 2150445461 Transfer'),
         paymentRef: clampStr(req.paymentRef || '', 160),
         status: 'pending_confirmation',
@@ -1627,7 +1627,7 @@ class UniNestFirebaseEngine {
       updatedAt: serverTimestamp(),
     });
     if (nextStatus === 'confirmed') {
-      const days = Number(req.amount || 0) >= 10000 ? 30 : 7;
+      const days = (String(req.plan || '').includes('30-Day') || Number(req.amount || 0) >= 2000) ? 30 : 7;
       const until = new Date(Date.now() + days * 86400000).toLocaleDateString('en-US', {
         day: '2-digit',
         month: 'short',
