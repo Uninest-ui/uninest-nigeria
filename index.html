@@ -6417,6 +6417,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
         menuTitle = 'Admin Menu',
         items = [],
         activeId = '',
+        kpiHtml = '',
         sectionTitle = '',
         sectionSubtitle = '',
         headerActionHtml = '',
@@ -6446,17 +6447,19 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
         };
         const pal = accentMap[accent] || accentMap.orange;
         const activeItem = items.find(i => i.id === activeId) || items[0] || { id: '', label: sectionTitle };
+        const totalPendingAlerts = items.reduce((sum, it) => sum + Number(it.alertCount || 0), 0);
 
         return `
-          <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-hidden">
-            <!-- Mobile & Tablet Professional Menu Bar -->
-            <div class="lg:hidden border-b border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-950/60">
-              <div class="flex items-center justify-between gap-3 px-4 py-3 border-b border-slate-200/80 dark:border-slate-800">
-                <div class="min-w-0 flex items-center gap-1.5 text-xs">
-                  <span class="font-semibold text-slate-500 dark:text-slate-400 whitespace-nowrap shrink-0">${escapeHtml(menuTitle)}</span>
-                  <span aria-hidden="true" class="text-slate-300 dark:text-slate-700 shrink-0">/</span>
-                  <span class="font-extrabold text-slate-950 dark:text-white truncate">${escapeHtml(activeItem.label)}</span>
-                </div>
+          <!-- Mobile & Tablet Menu Bar (Directly below Log Out bar) -->
+          <div class="lg:hidden rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-hidden">
+            <div class="flex items-center justify-between gap-3 px-4 py-3 bg-slate-50/80 dark:bg-slate-950/60">
+              <div class="min-w-0 flex items-center gap-1.5 text-xs">
+                <span class="font-semibold text-slate-500 dark:text-slate-400 whitespace-nowrap shrink-0">${escapeHtml(menuTitle)}</span>
+                <span aria-hidden="true" class="text-slate-300 dark:text-slate-700 shrink-0">/</span>
+                <span class="font-extrabold text-slate-950 dark:text-white truncate">${escapeHtml(activeItem.label)}</span>
+              </div>
+              <div class="flex items-center gap-2.5 shrink-0">
+                ${totalPendingAlerts > 0 ? `<span class="font-mono tabular-nums text-[11px] font-extrabold text-amber-600 dark:text-amber-400 whitespace-nowrap">${totalPendingAlerts} pending</span>` : ''}
                 <button type="button" id="admin-mobile-menu-toggle" aria-expanded="${adminMobileMenuOpen ? 'true' : 'false'}" class="inline-flex items-center gap-1.5 px-3 py-2 min-h-[38px] rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold text-slate-800 dark:text-slate-100 whitespace-nowrap shrink-0 cursor-pointer hover:border-slate-400 transition">
                   <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                     ${adminMobileMenuOpen
@@ -6466,70 +6469,59 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
                   <span>${adminMobileMenuOpen ? 'Close Menu' : 'Menu'}</span>
                 </button>
               </div>
+            </div>
 
-              ${adminMobileMenuOpen ? `
-                <nav aria-label="${escapeHtml(menuTitle)}" class="divide-y divide-slate-200/80 dark:divide-slate-800 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800">
-                  ${items.map(item => {
-                    const isAct = item.id === activeItem.id;
-                    const alertN = Number(item.alertCount || 0);
-                    const totalN = item.count !== undefined && item.count !== null ? Number(item.count) : null;
-                    return `
-                      <button type="button" data-admin-menu-tab="${escapeHtml(item.id)}" class="w-full flex items-center justify-between gap-3 px-4 py-3 min-h-[44px] text-xs font-bold text-left transition cursor-pointer ${isAct ? `${pal.softActive}` : 'text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/60'}">
-                        <span class="flex items-center gap-2.5 min-w-0">
-                          ${item.icon || ''}
-                          <span class="truncate">${escapeHtml(item.label)}</span>
-                        </span>
-                        <span class="font-mono tabular-nums text-[11px] shrink-0 ${alertN > 0 ? 'text-amber-600 dark:text-amber-400 font-extrabold' : 'text-slate-400 dark:text-slate-500'}">
-                          ${alertN > 0 ? `${alertN} pending` : (totalN !== null ? totalN : '')}
-                        </span>
-                      </button>
-                    `;
-                  }).join('')}
-                </nav>
-              ` : ''}
-
-              <nav aria-label="${escapeHtml(menuTitle)} quick bar" class="flex items-center gap-1.5 px-3 py-2.5 overflow-x-auto bg-white dark:bg-slate-900">
+            ${adminMobileMenuOpen ? `
+              <nav aria-label="${escapeHtml(menuTitle)}" class="divide-y divide-slate-200/80 dark:divide-slate-800 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800">
                 ${items.map(item => {
                   const isAct = item.id === activeItem.id;
                   const alertN = Number(item.alertCount || 0);
                   const totalN = item.count !== undefined && item.count !== null ? Number(item.count) : null;
-                  const suffix = alertN > 0 ? ` (${alertN})` : (totalN !== null ? ` · ${totalN}` : '');
                   return `
-                    <button type="button" data-admin-menu-tab="${escapeHtml(item.id)}" class="inline-flex items-center gap-1.5 px-3 py-2 min-h-[38px] rounded-lg text-xs font-bold whitespace-nowrap shrink-0 transition cursor-pointer ${isAct ? pal.activeBtn : 'text-slate-600 dark:text-slate-300 bg-slate-100/80 dark:bg-slate-800/70 hover:text-slate-950 dark:hover:text-white'}">
-                      <span>${escapeHtml(item.label)}</span>${suffix ? `<span class="font-mono tabular-nums opacity-90">${escapeHtml(suffix)}</span>` : ''}
+                    <button type="button" data-admin-menu-tab="${escapeHtml(item.id)}" class="w-full flex items-center justify-between gap-3 px-4 py-3 min-h-[44px] text-xs font-bold text-left transition cursor-pointer ${isAct ? `${pal.softActive}` : 'text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/60'}">
+                      <span class="flex items-center gap-2.5 min-w-0">
+                        ${item.icon || ''}
+                        <span class="truncate">${escapeHtml(item.label)}</span>
+                      </span>
+                      <span class="font-mono tabular-nums text-[11px] shrink-0 ${alertN > 0 ? 'text-amber-600 dark:text-amber-400 font-extrabold' : 'text-slate-400 dark:text-slate-500'}">
+                        ${alertN > 0 ? `${alertN} pending` : (totalN !== null ? totalN : '')}
+                      </span>
                     </button>
                   `;
                 }).join('')}
               </nav>
-            </div>
+            ` : ''}
+          </div>
 
-            <!-- Desktop Sidebar Menu Bar + Workspace Content -->
-            <div class="lg:grid lg:grid-cols-12">
-              <aside class="hidden lg:flex lg:flex-col lg:col-span-3 border-r border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 p-4">
-                <div class="px-3 pb-3 mb-2 border-b border-slate-200 dark:border-slate-800">
-                  <p class="text-xs font-bold text-slate-500 dark:text-slate-400">${escapeHtml(menuTitle)}</p>
-                </div>
-                <nav aria-label="${escapeHtml(menuTitle)} sidebar" class="space-y-1">
-                  ${items.map(item => {
-                    const isAct = item.id === activeItem.id;
-                    const alertN = Number(item.alertCount || 0);
-                    const totalN = item.count !== undefined && item.count !== null ? Number(item.count) : null;
-                    return `
-                      <button type="button" data-admin-menu-tab="${escapeHtml(item.id)}" class="w-full flex items-center justify-between gap-2 px-3 py-2.5 min-h-[40px] rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap ${isAct ? pal.activeBtn : 'text-slate-700 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-slate-800/70'}">
-                        <span class="flex items-center gap-2.5 min-w-0">
-                          ${item.icon || ''}
-                          <span class="truncate">${escapeHtml(item.label)}</span>
-                        </span>
-                        ${alertN > 0
-                          ? `<span class="font-mono tabular-nums text-[11px] font-extrabold shrink-0 ${isAct ? 'text-white' : 'text-amber-600 dark:text-amber-400'}">${alertN}</span>`
-                          : (totalN !== null ? `<span class="font-mono tabular-nums text-[11px] shrink-0 ${isAct ? 'text-white/90' : 'text-slate-400 dark:text-slate-500'}">${totalN}</span>` : '')}
-                      </button>
-                    `;
-                  }).join('')}
-                </nav>
-              </aside>
+          <!-- Desktop Sidebar Menu Bar + Workspace Content (Directly below Log Out bar) -->
+          <div class="lg:grid lg:grid-cols-12 lg:gap-6 lg:items-start">
+            <aside class="hidden lg:flex lg:flex-col lg:col-span-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 sticky top-20">
+              <div class="px-3 pb-3 mb-2 border-b border-slate-200 dark:border-slate-800">
+                <p class="text-xs font-bold text-slate-500 dark:text-slate-400">${escapeHtml(menuTitle)}</p>
+              </div>
+              <nav aria-label="${escapeHtml(menuTitle)} sidebar" class="space-y-1">
+                ${items.map(item => {
+                  const isAct = item.id === activeItem.id;
+                  const alertN = Number(item.alertCount || 0);
+                  const totalN = item.count !== undefined && item.count !== null ? Number(item.count) : null;
+                  return `
+                    <button type="button" data-admin-menu-tab="${escapeHtml(item.id)}" class="w-full flex items-center justify-between gap-2 px-3 py-2.5 min-h-[40px] rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap ${isAct ? pal.activeBtn : 'text-slate-700 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-slate-800/70'}">
+                      <span class="flex items-center gap-2.5 min-w-0">
+                        ${item.icon || ''}
+                        <span class="truncate">${escapeHtml(item.label)}</span>
+                      </span>
+                      ${alertN > 0
+                        ? `<span class="font-mono tabular-nums text-[11px] font-extrabold shrink-0 ${isAct ? 'text-white' : 'text-amber-600 dark:text-amber-400'}">${alertN}</span>`
+                        : (totalN !== null ? `<span class="font-mono tabular-nums text-[11px] shrink-0 ${isAct ? 'text-white/90' : 'text-slate-400 dark:text-slate-500'}">${totalN}</span>` : '')}
+                    </button>
+                  `;
+                }).join('')}
+              </nav>
+            </aside>
 
-              <div class="lg:col-span-9 p-4 sm:p-6 min-w-0">
+            <div class="lg:col-span-9 min-w-0 space-y-5">
+              ${kpiHtml}
+              <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 sm:p-6 min-w-0">
                 <div class="flex flex-wrap items-center justify-between gap-3 pb-4 mb-5 border-b border-slate-200 dark:border-slate-800">
                   <div class="min-w-0 flex-1">
                     <h2 class="text-base sm:text-lg font-black text-slate-950 dark:text-white">${escapeHtml(sectionTitle || activeItem.label)}</h2>
@@ -6636,8 +6628,8 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
             ? `<button type="button" id="sa-open-sync-btn" class="px-3.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold whitespace-nowrap cursor-pointer">Connect Firebase →</button>`
             : '';
 
-          dashContent.innerHTML = `
-            <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          const superKpiHtml = `
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
               <div class="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
                 <span class="text-xs text-slate-500 dark:text-slate-400">Total 10% Admin Pool</span>
                 <p class="font-mono tabular-nums text-2xl font-black text-indigo-600 dark:text-indigo-400 mt-1">₦${totalAdmin10Bal.toLocaleString()}</p>
@@ -6655,18 +6647,19 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
                 <p class="text-base font-black mt-1 ${isGoogleSuperAdmin ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}">${isGoogleSuperAdmin ? 'Connected' : (!authReady ? 'Connecting...' : 'Action Needed')}</p>
               </div>
             </div>
-
-            ${renderAdminWorkspaceShell({
-              accent: 'indigo',
-              menuTitle: 'Super Admin Menu',
-              items: superMenuItems,
-              activeId: superAdminTab,
-              sectionTitle: activeMeta.title,
-              sectionSubtitle: activeMeta.sub,
-              headerActionHtml: superActionBtn,
-              contentHtml: superBodyHtml
-            })}
           `;
+
+          dashContent.innerHTML = renderAdminWorkspaceShell({
+            accent: 'indigo',
+            menuTitle: 'Super Admin Menu',
+            items: superMenuItems,
+            activeId: superAdminTab,
+            kpiHtml: superKpiHtml,
+            sectionTitle: activeMeta.title,
+            sectionSubtitle: activeMeta.sub,
+            headerActionHtml: superActionBtn,
+            contentHtml: superBodyHtml
+          });
 
           bindAdminWorkspaceShell(
             (nextTab) => { superAdminTab = nextTab; renderDashboardByRole(user); },
@@ -7044,8 +7037,8 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
               ? `<button type="button" data-va-goto="vendors" class="px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 whitespace-nowrap cursor-pointer">← All Vendors</button>`
               : '');
 
-          dashContent.innerHTML = `
-            <div class="grid grid-cols-2 lg:grid-cols-6 gap-4">
+          const vaKpiHtml = `
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4">
               <div class="p-4 rounded-xl bg-white dark:bg-slate-900 border ${pendingConfirmTotal > 0 ? 'border-amber-400 bg-amber-500/5' : 'border-slate-200 dark:border-slate-800'}">
                 <span class="text-[11px] text-slate-500 dark:text-slate-400">Pending Confirmations</span>
                 <p class="font-mono tabular-nums text-2xl font-black text-amber-600 dark:text-amber-400 mt-1">${pendingConfirmTotal}</p>
@@ -7073,18 +7066,19 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
                 <p class="font-mono tabular-nums text-2xl font-black text-orange-500 mt-1">${pendingWithdrawals}</p>
               </div>
             </div>
-
-            ${renderAdminWorkspaceShell({
-              accent: 'orange',
-              menuTitle: 'Vendor Admin Menu',
-              items: vaMenuItems,
-              activeId: vendorAdminTab,
-              sectionTitle: vaMeta.title,
-              sectionSubtitle: vaMeta.sub,
-              headerActionHtml: vaActionBtn,
-              contentHtml: vaBodyHtml
-            })}
           `;
+
+          dashContent.innerHTML = renderAdminWorkspaceShell({
+            accent: 'orange',
+            menuTitle: 'Vendor Admin Menu',
+            items: vaMenuItems,
+            activeId: vendorAdminTab,
+            kpiHtml: vaKpiHtml,
+            sectionTitle: vaMeta.title,
+            sectionSubtitle: vaMeta.sub,
+            headerActionHtml: vaActionBtn,
+            contentHtml: vaBodyHtml
+          });
 
           bindAdminWorkspaceShell(
             (nextTab) => { vendorAdminTab = nextTab; renderDashboardByRole(user); },
@@ -7909,8 +7903,8 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
               ? `<button type="button" data-sct-goto="scouts" class="px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 whitespace-nowrap cursor-pointer">← All Scouts</button>`
               : '');
 
-          dashContent.innerHTML = `
-            <div class="grid grid-cols-2 lg:grid-cols-5 gap-4">
+          const sctKpiHtml = `
+            <div class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-3 sm:gap-4">
               <div class="p-4 rounded-xl bg-white dark:bg-slate-900 border ${pendingConfirmCount > 0 ? 'border-amber-400 bg-amber-500/5' : 'border-slate-200 dark:border-slate-800'}">
                 <span class="text-xs text-slate-500 dark:text-slate-400">Pending Payment Confirms</span>
                 <p class="font-mono tabular-nums text-2xl font-black text-amber-600 dark:text-amber-400 mt-1">${pendingConfirmCount}</p>
@@ -7934,18 +7928,19 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
                 <p class="font-mono tabular-nums text-2xl font-black text-sky-600 dark:text-sky-400 mt-1">${requests.length}</p>
               </div>
             </div>
-
-            ${renderAdminWorkspaceShell({
-              accent: 'sky',
-              menuTitle: 'Scouts Admin Menu',
-              items: sctMenuItems,
-              activeId: scoutAdminTab,
-              sectionTitle: sctMeta.title,
-              sectionSubtitle: sctMeta.sub,
-              headerActionHtml: sctActionBtn,
-              contentHtml: sctBodyHtml
-            })}
           `;
+
+          dashContent.innerHTML = renderAdminWorkspaceShell({
+            accent: 'sky',
+            menuTitle: 'Scouts Admin Menu',
+            items: sctMenuItems,
+            activeId: scoutAdminTab,
+            kpiHtml: sctKpiHtml,
+            sectionTitle: sctMeta.title,
+            sectionSubtitle: sctMeta.sub,
+            headerActionHtml: sctActionBtn,
+            contentHtml: sctBodyHtml
+          });
 
           bindAdminWorkspaceShell(
             (nextTab) => { scoutAdminTab = nextTab; renderDashboardByRole(user); },
@@ -8630,8 +8625,8 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
               ? `<button type="button" data-pha-goto="helpers" class="px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 whitespace-nowrap cursor-pointer">← All Helpers</button>`
               : '');
 
-          dashContent.innerHTML = `
-            <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          const phaKpiHtml = `
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
               <div class="p-4 rounded-xl bg-white dark:bg-slate-900 border ${pendingHelperUnlocks.length > 0 ? 'border-amber-400 bg-amber-500/5' : 'border-slate-200 dark:border-slate-800'}">
                 <span class="text-xs text-slate-500 dark:text-slate-400">Pending Helper Unlocks</span>
                 <p class="font-mono tabular-nums text-2xl font-black text-amber-600 dark:text-amber-400 mt-1">${pendingHelperUnlocks.length}</p>
@@ -8651,18 +8646,19 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
                 <p class="font-mono tabular-nums text-2xl font-black text-slate-950 dark:text-white mt-1">${state.projectHelpers.length}</p>
               </div>
             </div>
-
-            ${renderAdminWorkspaceShell({
-              accent: 'emerald',
-              menuTitle: 'Helpers Admin Menu',
-              items: phaMenuItems,
-              activeId: helperAdminTab,
-              sectionTitle: phaMeta.title,
-              sectionSubtitle: phaMeta.sub,
-              headerActionHtml: phaActionBtn,
-              contentHtml: phaBodyHtml
-            })}
           `;
+
+          dashContent.innerHTML = renderAdminWorkspaceShell({
+            accent: 'emerald',
+            menuTitle: 'Helpers Admin Menu',
+            items: phaMenuItems,
+            activeId: helperAdminTab,
+            kpiHtml: phaKpiHtml,
+            sectionTitle: phaMeta.title,
+            sectionSubtitle: phaMeta.sub,
+            headerActionHtml: phaActionBtn,
+            contentHtml: phaBodyHtml
+          });
 
           bindAdminWorkspaceShell(
             (nextTab) => { helperAdminTab = nextTab; renderDashboardByRole(user); },
