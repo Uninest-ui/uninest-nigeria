@@ -5326,13 +5326,16 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
           const isSuperAdminAttempt = uname === 'superadmin' || Boolean(match && match.role === 'super_admin');
 
           // Silently ensure Firebase Anonymous session (no popup) so non-admin partners can verify credentials on any device
+          let cloudAnonFailed = false;
           if (cloudConnected && !isSuperAdminAttempt) {
             let activeCloudUser = latestCloudSnap?.user || fb?.snapshot?.user || null;
-            if (!activeCloudUser && typeof ensureCustomerAuth === 'function') {
-              await ensureCustomerAuth();
+            if (!activeCloudUser && fb && typeof fb.ensureCustomerAuth === 'function') {
+              await fb.ensureCustomerAuth();
               activeCloudUser = latestCloudSnap?.user || fb?.snapshot?.user || null;
             }
-            if (activeCloudUser && typeof fb.verifyPartnerCredentials === 'function') {
+            if (!activeCloudUser) {
+              cloudAnonFailed = true;
+            } else if (typeof fb.verifyPartnerCredentials === 'function') {
               let cloudAuth = null;
               try {
                 cloudAuth = await fb.verifyPartnerCredentials(uname, code);
@@ -5372,10 +5375,22 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
           }
 
           if (!match) {
-            if (loginErrorEl) loginErrorEl.classList.remove('hidden');
+            if (loginErrorEl) {
+              if (cloudAnonFailed) {
+                loginErrorEl.textContent = 'Invalid Login Name or Password on this device. Cloud verification could not start — confirm Anonymous sign-in is turned ON in Firebase Console, and Super Admin has clicked Sync Everything to Firebase.';
+              } else if (cloudConnected && !isSuperAdminAttempt && !isCloudSeeded) {
+                loginErrorEl.textContent = 'Invalid Login Name or Password. No vendors or partners are synced to Firebase yet — ask Super Admin to connect Firebase and click Sync Everything to Firebase.';
+              } else {
+                loginErrorEl.textContent = 'Invalid Login Name or Password. Please verify your credentials.';
+              }
+              loginErrorEl.classList.remove('hidden');
+            }
             return;
           }
-          if (loginErrorEl) loginErrorEl.classList.add('hidden');
+          if (loginErrorEl) {
+            loginErrorEl.textContent = 'Invalid Login Name or Password. Please verify your credentials.';
+            loginErrorEl.classList.add('hidden');
+          }
           openedFromSuperAdmin = false;
           state.sessionAccountId = match.id;
           saveState();
@@ -5416,6 +5431,16 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
       function renderDashboardByRole(user) {
         if (!dashContent) return;
         if (typeof renderSuperAdminPanels === 'function') renderSuperAdminPanels(latestCloudSnap);
+        const isCloudAdminReady = Boolean(latestCloudSnap?.user?.isAdmin);
+        const renderAdminCloudBannerHtml = () => isCloudAdminReady
+          ? `<div class="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25 flex flex-wrap items-center gap-2 text-xs">
+              <span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
+              <span class="font-bold text-emerald-700 dark:text-emerald-300 break-words">Firebase Cloud Sync Active — New accounts, codes, and payment confirmations save live across all devices.</span>
+            </div>`
+          : `<div class="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs space-y-1">
+              <p class="font-extrabold text-amber-800 dark:text-amber-300">Local Device Mode Only (Not Connected to Firebase Cloud)</p>
+              <p class="text-[11px] text-amber-900/80 dark:text-amber-200/80 break-words">New accounts or changes made here only save on this browser until Super Admin signs in on this browser, connects Firebase (<span class="font-mono font-bold">gospelamaechi18@gmail.com</span>), and clicks <strong>Sync Everything to Firebase</strong>.</p>
+            </div>`;
 
         // ---------------- 0. SUPER ADMIN DASHBOARD ----------------
         if (user.role === 'super_admin') {
@@ -5550,6 +5575,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
           const adminCommissionBal = Number(state.vendorAdminBalance || 0);
           const tabVendorsActive = vendorAdminTab === 'vendors';
           dashContent.innerHTML = `
+            ${renderAdminCloudBannerHtml()}
             <div class="grid grid-cols-2 lg:grid-cols-6 gap-4">
               <div class="p-4 rounded-xl bg-white dark:bg-slate-900 border ${pendingConfirmTotal > 0 ? 'border-amber-400 bg-amber-500/5' : 'border-slate-200 dark:border-slate-800'}">
                 <span class="text-[11px] text-slate-500 dark:text-slate-400">Pending Confirmations</span>
@@ -5593,20 +5619,20 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
               <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
                 <div class="lg:col-span-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6">
                   <h2 class="text-base font-black text-slate-950 dark:text-white">Add Vendor &amp; Create Login Code</h2>
-                  <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Create a vendor account with location, initial balance, and access code for the single login port.</p>
+                  <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Create a vendor account with location, initial balance, and access code (min 4 characters) for the single login port.</p>
                   <form id="va-add-vendor-form" class="mt-4 space-y-3">
                     <div>
                       <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Vendor Business Name *</label>
-                      <input type="text" id="va-v-name" required placeholder="e.g., Campus Gadget Hub" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
+                      <input type="text" id="va-v-name" required minlength="2" placeholder="e.g., Campus Gadget Hub" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
                     </div>
                     <div>
                       <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">University *</label>
-                      <input type="text" id="va-v-uni" required placeholder="e.g., Niger Delta University (NDU)" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
+                      <input type="text" id="va-v-uni" required minlength="2" placeholder="e.g., Niger Delta University (NDU)" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
                         <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Location / Gate *</label>
-                        <input type="text" id="va-v-loc" required placeholder="e.g., Amassoma Main Gate" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
+                        <input type="text" id="va-v-loc" required minlength="2" placeholder="e.g., Amassoma Main Gate" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
                       </div>
                       <div>
                         <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Opening Balance (₦)</label>
@@ -5616,12 +5642,12 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
                         <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Login Name *</label>
-                        <input type="text" id="va-v-login" required placeholder="e.g., gadgethub" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
+                        <input type="text" id="va-v-login" required minlength="2" placeholder="e.g., gadgethub" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
                       </div>
                       <div>
-                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Login Code *</label>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Login Code * (min 4 chars)</label>
                         <div class="flex gap-1.5">
-                          <input type="text" id="va-v-code" required value="${generateCode('VND')}" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono font-bold text-slate-900 dark:text-white">
+                          <input type="text" id="va-v-code" required minlength="4" value="${generateCode('VND')}" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono font-bold text-slate-900 dark:text-white">
                           <button type="button" id="va-gen-code-btn" class="px-2.5 py-2 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-[11px] font-bold cursor-pointer shrink-0">New</button>
                         </div>
                       </div>
@@ -5837,16 +5863,41 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
             const vBal = Number(document.getElementById('va-v-bal').value || 0);
             const vLogin = document.getElementById('va-v-login').value.trim().toLowerCase();
             const vCode = document.getElementById('va-v-code').value.trim();
-            if (!vName || !vUni || !vLoc || !vLogin || !vCode) return;
+            if (vName.length < 2 || vUni.length < 2 || vLoc.length < 2 || vLogin.length < 2) {
+              showToast('Details Too Short', 'Business name, university, location, and login name must each be at least 2 characters.');
+              return;
+            }
+            if (vCode.length < 4) {
+              showToast('Password Too Short', 'Login code / password must be at least 4 characters.');
+              return;
+            }
+            if (state.accounts.some(a => String(a.loginName || '').trim().toLowerCase() === vLogin)) {
+              showToast('Login Name Exists', `"${vLogin}" is already used by another account. Choose a different Login Name.`);
+              return;
+            }
             const newAcc = { id: `vnd-${Date.now()}`, role: 'vendor', name: vName, university: vUni, location: vLoc, shopTagline: `Verified shop serving ${vUni}.`, isFeatured: false, featuredPlan: '', featuredUntil: '', balance: vBal, loginName: vLogin, code: vCode, avatar: '' };
             state.accounts.push(newAcc);
             saveState();
             const fb = window.UniNestFirebase;
+            let cloudStatus = 'local';
+            let cloudErrMsg = '';
             if (fb && latestCloudSnap?.user?.isAdmin && typeof fb.addVendor === 'function') {
-              await fb.addVendor(newAcc);
+              try {
+                await fb.addVendor(newAcc);
+                cloudStatus = 'cloud';
+              } catch (err) {
+                cloudStatus = 'error';
+                cloudErrMsg = (err && err.message) || 'Could not save vendor to Firebase Cloud.';
+              }
             }
             renderDashboardByRole(user);
-            showToast('Vendor Added', `${vName} can now sign in with "${vLogin}" / "${vCode}".`);
+            if (cloudStatus === 'cloud') {
+              showToast('Vendor Saved to Firebase!', `${vName} can sign in on any device with "${vLogin}" / "${vCode}".`);
+            } else if (cloudStatus === 'error') {
+              showToast('Cloud Save Failed', `${vName} saved on this browser only: ${cloudErrMsg}`);
+            } else {
+              showToast('Saved on This Device Only', `${vName} (${vLogin} / ${vCode}) is saved locally. Connect Firebase in Super Admin & Sync Everything so it works on other phones.`);
+            }
           });
           dashContent.querySelectorAll('[data-va-regen]').forEach(btn => {
             btn.addEventListener('click', async () => {
@@ -5856,11 +5907,25 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
               v.code = generateCode('VND');
               saveState();
               const fb = window.UniNestFirebase;
+              let cloudStatus = 'local';
+              let cloudErrMsg = '';
               if (fb && latestCloudSnap?.user?.isAdmin && typeof fb.rotatePartnerCode === 'function') {
-                await fb.rotatePartnerCode(v, oldCode, v.code);
+                try {
+                  await fb.rotatePartnerCode(v, oldCode, v.code);
+                  cloudStatus = 'cloud';
+                } catch (err) {
+                  cloudStatus = 'error';
+                  cloudErrMsg = (err && err.message) || 'Could not update code in Firebase Cloud.';
+                }
               }
               renderDashboardByRole(user);
-              showToast('Code Updated', `New login code for ${v.name}: ${v.code}`);
+              if (cloudStatus === 'cloud') {
+                showToast('Code Saved to Firebase!', `New login code for ${v.name}: ${v.code}`);
+              } else if (cloudStatus === 'error') {
+                showToast('Cloud Update Failed', `Code ${v.code} saved locally only: ${cloudErrMsg}`);
+              } else {
+                showToast('Saved Locally Only', `New code ${v.code} saved on this device. Connect Firebase in Super Admin & Sync Everything to sync.`);
+              }
             });
           });
           dashContent.querySelectorAll('[data-va-order-act]').forEach(btn => {
@@ -6393,6 +6458,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
           const pendingConfirmCount = pendingUnlocks.length + pendingBookings.length;
 
           dashContent.innerHTML = `
+            ${renderAdminCloudBannerHtml()}
             <div class="grid grid-cols-2 lg:grid-cols-5 gap-4">
               <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border ${pendingConfirmCount > 0 ? 'border-amber-400 bg-amber-500/5' : 'border-slate-200 dark:border-slate-800'}">
                 <span class="text-xs text-slate-500 dark:text-slate-400">Pending Payment Confirms</span>
@@ -6489,11 +6555,11 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
                       </div>
                       <div>
                         <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Login Name *</label>
-                        <input type="text" id="sct-a-login" required placeholder="ebiere" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
+                        <input type="text" id="sct-a-login" required minlength="2" placeholder="ebiere" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
                       </div>
                       <div>
-                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Access Code *</label>
-                        <input type="text" id="sct-a-code" required value="${generateCode('SCT')}" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono font-bold text-slate-900 dark:text-white">
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Access Code * (4+ chars)</label>
+                        <input type="text" id="sct-a-code" required minlength="4" value="${generateCode('SCT')}" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono font-bold text-slate-900 dark:text-white">
                       </div>
                     </div>
                     <button type="submit" class="w-full py-2.5 px-4 rounded-lg bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs uppercase cursor-pointer">
@@ -6747,7 +6813,18 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
             const balance = Number(document.getElementById('sct-a-bal').value || 0);
             const loginName = document.getElementById('sct-a-login').value.trim().toLowerCase();
             const code = document.getElementById('sct-a-code').value.trim();
-            if (!name || !loginName || !code) return;
+            if (name.length < 2 || uni.length < 2 || loginName.length < 2) {
+              showToast('Details Too Short', 'Scout name, university, and login name must be at least 2 characters.');
+              return;
+            }
+            if (code.length < 4) {
+              showToast('Code Too Short', 'Access code must be at least 4 characters.');
+              return;
+            }
+            if (state.accounts.some(a => String(a.loginName || '').trim().toLowerCase() === loginName)) {
+              showToast('Login Name Exists', `"${loginName}" is already used by another account.`);
+              return;
+            }
             const dateStr = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
             const history = balance > 0
               ? [{ id: `stx-${Date.now()}`, date: dateStr, amount: balance, balanceAfter: balance, channel: 'UBA · 2150445461', note: 'Opening Scout Earnings Balance', type: 'credit' }]
@@ -6763,11 +6840,25 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
             state.accounts.push(newScout);
             saveState();
             const fb = window.UniNestFirebase;
+            let cloudStatus = 'local';
+            let cloudErrMsg = '';
             if (fb && latestCloudSnap?.user?.isAdmin && typeof fb.addCampusScout === 'function') {
-              await fb.addCampusScout(newScout, history[0]);
+              try {
+                await fb.addCampusScout(newScout, history[0]);
+                cloudStatus = 'cloud';
+              } catch (err) {
+                cloudStatus = 'error';
+                cloudErrMsg = (err && err.message) || 'Could not save scout to Firebase Cloud.';
+              }
             }
             renderDashboardByRole(user);
-            showToast('Campus Scout Published', `${name} published at ₦${unlockFee.toLocaleString()} (Base ₦${baseFee.toLocaleString()} + 10% Admin).`);
+            if (cloudStatus === 'cloud') {
+              showToast('Campus Scout Saved to Firebase!', `${name} published at ₦${unlockFee.toLocaleString()} and can sign in on any device.`);
+            } else if (cloudStatus === 'error') {
+              showToast('Cloud Save Failed', `${name} saved locally only: ${cloudErrMsg}`);
+            } else {
+              showToast('Saved on This Device Only', `${name} saved locally. Connect Firebase in Super Admin & Sync Everything so it works on other devices.`);
+            }
           });
 
           dashContent.querySelectorAll('[data-sct-toggle]').forEach(btn => {
@@ -7073,6 +7164,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
           const totalHelperBalances = helperAccounts.reduce((s, a) => s + Number(a.balance || 0), 0);
           const projectDesks = (state.serviceSubmissions || []).filter(s => s.serviceType === 'project-work');
           dashContent.innerHTML = `
+            ${renderAdminCloudBannerHtml()}
             <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
               <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border ${pendingHelperUnlocks.length > 0 ? 'border-amber-400 bg-amber-500/5' : 'border-slate-200 dark:border-slate-800'}">
                 <span class="text-xs text-slate-500 dark:text-slate-400">Pending Helper Unlocks</span>
@@ -7144,11 +7236,11 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
                   <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Login Name *</label>
-                      <input type="text" id="pha-login" required placeholder="grace" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
+                      <input type="text" id="pha-login" required minlength="2" placeholder="grace" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
                     </div>
                     <div>
-                      <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Access Code *</label>
-                      <input type="text" id="pha-code" required value="${generateCode('PRJ')}" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono font-bold text-slate-900 dark:text-white">
+                      <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Access Code * (4+ chars)</label>
+                      <input type="text" id="pha-code" required minlength="4" value="${generateCode('PRJ')}" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono font-bold text-slate-900 dark:text-white">
                     </div>
                   </div>
                   <button type="submit" class="w-full py-2.5 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs uppercase cursor-pointer">
@@ -7333,7 +7425,18 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
             const bio = document.getElementById('pha-bio').value.trim();
             const loginName = document.getElementById('pha-login').value.trim().toLowerCase();
             const code = document.getElementById('pha-code').value.trim();
-            if (!name || !campus || !loginName || !code) return;
+            if (name.length < 2 || campus.length < 2 || loginName.length < 2) {
+              showToast('Details Too Short', 'Helper name, campus, and login name must be at least 2 characters.');
+              return;
+            }
+            if (code.length < 4) {
+              showToast('Code Too Short', 'Access code must be at least 4 characters.');
+              return;
+            }
+            if (state.accounts.some(a => String(a.loginName || '').trim().toLowerCase() === loginName)) {
+              showToast('Login Name Exists', `"${loginName}" is already used by another account.`);
+              return;
+            }
             const helperId = `helper-${Date.now()}`;
             const waDigits = phone.replace(/\D/g, '') || '2349039847154';
             const newHelper = { id: helperId, name, campus, photo, specialty, bio, phone, whatsapp: waDigits, email, baseFee, unlockFee, active: true, reviews: [] };
@@ -7342,11 +7445,25 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
             state.accounts.push(newAcc);
             saveState();
             const fb = window.UniNestFirebase;
+            let cloudStatus = 'local';
+            let cloudErrMsg = '';
             if (fb && latestCloudSnap?.user?.isAdmin && typeof fb.addProjectHelper === 'function') {
-              await fb.addProjectHelper(newHelper, newAcc);
+              try {
+                await fb.addProjectHelper(newHelper, newAcc);
+                cloudStatus = 'cloud';
+              } catch (err) {
+                cloudStatus = 'error';
+                cloudErrMsg = (err && err.message) || 'Could not save helper to Firebase Cloud.';
+              }
             }
             renderDashboardByRole(user);
-            showToast('Project Helper Posted', `${name} published at ₦${unlockFee.toLocaleString()} (Base ₦${baseFee.toLocaleString()} + 10% Admin).`);
+            if (cloudStatus === 'cloud') {
+              showToast('Project Helper Saved to Firebase!', `${name} published at ₦${unlockFee.toLocaleString()} and can sign in on any device.`);
+            } else if (cloudStatus === 'error') {
+              showToast('Cloud Save Failed', `${name} saved locally only: ${cloudErrMsg}`);
+            } else {
+              showToast('Saved on This Device Only', `${name} saved locally. Connect Firebase in Super Admin & Sync Everything so it works on other devices.`);
+            }
           });
           dashContent.querySelectorAll('[data-pha-toggle]').forEach(btn => {
             btn.addEventListener('click', async () => {
