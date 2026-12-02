@@ -3,7 +3,15 @@ import { getAuth, GoogleAuthProvider, setPersistence, browserLocalPersistence, s
 import { initializeFirestore, doc, getDocFromServer } from 'firebase/firestore';
 import firebaseConfig from '../firebase-applet-config.json';
 
-const app = initializeApp(firebaseConfig);
+const currentHost = typeof window !== 'undefined' ? window.location.hostname.toLowerCase() : '';
+const isLiveCustomDomain =
+  currentHost === 'uninestnigeria.com.ng' || currentHost === 'www.uninestnigeria.com.ng';
+
+const resolvedFirebaseConfig = isLiveCustomDomain
+  ? { ...firebaseConfig, authDomain: currentHost }
+  : firebaseConfig;
+
+const app = initializeApp(resolvedFirebaseConfig);
 export const db = initializeFirestore(
   app,
   { experimentalAutoDetectLongPolling: true },
