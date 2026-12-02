@@ -1790,6 +1790,43 @@
     </div>
   </div>
 
+  <!-- Admin Edit Account Modal -->
+  <div id="admin-account-edit-modal" class="fixed inset-0 z-[65] hidden flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm">
+    <div class="relative w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-6 sm:p-7">
+      <button type="button" id="admin-edit-close-btn" class="absolute top-4 right-4 w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-orange-500 hover:text-white flex items-center justify-center text-slate-600 dark:text-slate-300 font-bold text-sm cursor-pointer transition">✕</button>
+      <div class="pr-8">
+        <span id="admin-edit-badge" class="inline-block px-2.5 py-0.5 rounded text-[10px] font-extrabold uppercase tracking-wider bg-orange-500/15 text-orange-600 dark:text-orange-400">Edit Account</span>
+        <h3 id="admin-edit-title" class="text-lg font-black text-slate-950 dark:text-white mt-1.5">Edit Partner Account</h3>
+        <p id="admin-edit-subtitle" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Update account details, fee, balance, or login credentials below.</p>
+      </div>
+      <form id="admin-edit-form" class="mt-4 space-y-3">
+        <div id="admin-edit-fields" class="space-y-3"></div>
+        <div class="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+          <button type="button" id="admin-edit-cancel-btn" class="w-full sm:w-auto px-4 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">Cancel</button>
+          <button type="submit" id="admin-edit-save-btn" class="w-full sm:w-auto px-5 py-2.5 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-xs font-extrabold uppercase cursor-pointer">Save Changes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Admin Delete Account Confirmation Modal -->
+  <div id="admin-account-delete-modal" class="fixed inset-0 z-[65] hidden flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm">
+    <div class="relative w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-6 space-y-4">
+      <div class="flex items-start justify-between gap-3">
+        <div class="min-w-0">
+          <span id="admin-del-badge" class="inline-block px-2.5 py-0.5 rounded text-[10px] font-extrabold uppercase tracking-wider bg-red-500/15 text-red-600 dark:text-red-400">Delete Account</span>
+          <h3 id="admin-del-title" class="text-base font-black text-slate-950 dark:text-white mt-1.5 break-words">Delete Account?</h3>
+        </div>
+        <button type="button" id="admin-del-close-btn" class="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-red-600 hover:text-white flex items-center justify-center text-slate-600 dark:text-slate-300 font-bold text-sm cursor-pointer shrink-0 transition">✕</button>
+      </div>
+      <p id="admin-del-desc" class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed break-words"></p>
+      <div class="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+        <button type="button" id="admin-del-cancel-btn" class="w-full sm:w-auto px-4 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">Cancel</button>
+        <button type="button" id="admin-del-confirm-btn" class="w-full sm:w-auto px-5 py-2.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-extrabold uppercase cursor-pointer">Delete Account</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast Notification -->
   <div id="toast" class="fixed bottom-6 right-6 z-[70] transform translate-y-24 opacity-0 pointer-events-none transition-all duration-300 max-w-sm p-4 rounded-xl bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-2xl border border-slate-800 dark:border-slate-200 flex items-center gap-3">
     <span class="text-xl">✅</span>
@@ -3225,6 +3262,8 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
         if (typeof renderSuperAdminPanels === 'function') renderSuperAdminPanels(snap);
       }
 
+      const locallyDeletedIds = new Set();
+
       function applyCloudSnapshot(cloud) {
         if (!cloud) return;
         latestCloudSnap = cloud;
@@ -3233,7 +3272,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
         const isSuperAdminOnSite = isSuperAdminWebsiteSession();
         const cloudPartnerIds = new Set((cloud.partnerAccounts || []).map(pa => pa.id));
         const hasUnsyncedLocalPartners = (state.accounts || []).some(acc =>
-          ['vendor', 'scout', 'project_helper'].includes(acc.role) && acc.id && !cloudPartnerIds.has(acc.id)
+          ['vendor', 'scout', 'project_helper'].includes(acc.role) && acc.id && !locallyDeletedIds.has(acc.id) && !cloudPartnerIds.has(acc.id)
         );
         const hasMissingCoreCatalog =
           (cloud.vendors || []).length === 0 ||
@@ -3253,7 +3292,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
 
         const partnerMap = new Map();
         (cloud.partnerAccounts || []).forEach(pa => {
-          if (pa && pa.id) partnerMap.set(pa.id, pa);
+          if (pa && pa.id && !locallyDeletedIds.has(pa.id)) partnerMap.set(pa.id, pa);
         });
 
         const hasCloudCatalog = (cloud.vendors && cloud.vendors.length > 0) || (cloud.projectHelpers && cloud.projectHelpers.length > 0) || (cloud.scouts && cloud.scouts.length > 0);
@@ -3264,7 +3303,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
 
           // Admin accounts from Firestore partnerAccounts or preserved locally
           (cloud.partnerAccounts || []).forEach(pa => {
-            if (!pa || !pa.id) return;
+            if (!pa || !pa.id || locallyDeletedIds.has(pa.id) || (pa.helperId && locallyDeletedIds.has(pa.helperId))) return;
             if (pa.role === 'super_admin' || pa.role === 'vendor_admin' || pa.role === 'scout_admin' || pa.role === 'project_helper_admin' || pa.role === 'project_helper') {
               seenIds.add(pa.id);
               const prev = prevAccountsMap.get(pa.id) || {};
@@ -3276,6 +3315,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
 
           // Public Vendors merged with private partnerAccount (balance/login if authorized)
           (cloud.vendors || []).forEach(v => {
+            if (!v || !v.id || locallyDeletedIds.has(v.id)) return;
             seenIds.add(v.id);
             const pa = partnerMap.get(v.id) || {};
             const prev = prevAccountsMap.get(v.id) || {};
@@ -3293,6 +3333,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
 
           // Public Scouts merged with private contact (only if unlocked or admin), reviews, ledger & partnerAccount
           (cloud.scouts || []).forEach(s => {
+            if (!s || !s.id || locallyDeletedIds.has(s.id)) return;
             seenIds.add(s.id);
             const pa = partnerMap.get(s.id) || {};
             const prev = prevAccountsMap.get(s.id) || {};
@@ -3321,7 +3362,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
 
           // Keep any local/default partner accounts not yet synced in cloud (including vendors & scouts)
           (state.accounts || []).forEach(acc => {
-            if (!seenIds.has(acc.id)) {
+            if (!seenIds.has(acc.id) && !locallyDeletedIds.has(acc.id) && !(acc.helperId && locallyDeletedIds.has(acc.helperId))) {
               if (['super_admin', 'vendor_admin', 'scout_admin', 'project_helper_admin', 'vendor', 'project_helper', 'scout'].includes(acc.role) || acc.id === state.sessionAccountId) {
                 nextAccounts.push(acc);
               }
@@ -3331,27 +3372,31 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
         }
 
         if (Array.isArray(cloud.products) && (cloud.products.length > 0 || hasCloudCatalog)) {
-          state.products = cloud.products.map(p => ({ ...p, image: isRealImageSrc(p.image) ? p.image : '' }));
+          state.products = cloud.products
+            .filter(p => p && !locallyDeletedIds.has(p.id) && !locallyDeletedIds.has(p.vendorId))
+            .map(p => ({ ...p, image: isRealImageSrc(p.image) ? p.image : '' }));
         }
 
-        if (Array.isArray(cloud.projectHelpers) && cloud.projectHelpers.length > 0) {
-          state.projectHelpers = cloud.projectHelpers.map(h => {
-            const priv = (cloud.helperContacts && cloud.helperContacts[h.id]) || null;
-            const revs = (cloud.helperReviews && Array.isArray(cloud.helperReviews[h.id])) ? cloud.helperReviews[h.id].map(r => ({ ...r, date: r.dateLabel || r.date || 'Recent' })) : [];
-            const hBase = Number(h.baseFee || (h.unlockFee ? Math.round(Number(h.unlockFee) / 1.10) : 5000));
-            const hPub = Number(h.unlockFee || Math.round(hBase * 1.10));
-            return {
-              ...h,
-              photo: isRealImageSrc(h.photo) ? h.photo : '',
-              baseFee: hBase,
-              unlockFee: hPub,
-              phone: priv ? priv.phone : (h.maskedPhone || '+234 *** ****'),
-              whatsapp: priv ? priv.whatsapp : '',
-              email: priv ? priv.email : 'Unlocks after payment',
-              contactUnlocked: Boolean(priv),
-              reviews: revs
-            };
-          });
+        if (Array.isArray(cloud.projectHelpers) && (cloud.projectHelpers.length > 0 || hasCloudCatalog)) {
+          state.projectHelpers = cloud.projectHelpers
+            .filter(h => h && !locallyDeletedIds.has(h.id))
+            .map(h => {
+              const priv = (cloud.helperContacts && cloud.helperContacts[h.id]) || null;
+              const revs = (cloud.helperReviews && Array.isArray(cloud.helperReviews[h.id])) ? cloud.helperReviews[h.id].map(r => ({ ...r, date: r.dateLabel || r.date || 'Recent' })) : [];
+              const hBase = Number(h.baseFee || (h.unlockFee ? Math.round(Number(h.unlockFee) / 1.10) : 5000));
+              const hPub = Number(h.unlockFee || Math.round(hBase * 1.10));
+              return {
+                ...h,
+                photo: isRealImageSrc(h.photo) ? h.photo : '',
+                baseFee: hBase,
+                unlockFee: hPub,
+                phone: priv ? priv.phone : (h.maskedPhone || '+234 *** ****'),
+                whatsapp: priv ? priv.whatsapp : '',
+                email: priv ? priv.email : 'Unlocks after payment',
+                contactUnlocked: Boolean(priv),
+                reviews: revs
+              };
+            });
         }
 
         if (cloud.user) {
@@ -5055,6 +5100,656 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
       const DEPT_ADMIN_IDS = ['acc-vnd-admin', 'acc-scout-admin', 'acc-prj-admin'];
       const DEPT_ADMIN_LOGINS = ['vendoradmin', 'scoutadmin', 'scoutsadmin', 'projectadmin'];
       const DEPT_ADMIN_ROLES = ['vendor_admin', 'scout_admin', 'project_helper_admin'];
+      let saAccountsFilter = 'all';
+
+      // Reusable Admin Edit & Delete Account Modal Controllers
+      const adminEditModal = document.getElementById('admin-account-edit-modal');
+      const adminEditForm = document.getElementById('admin-edit-form');
+      const adminEditFields = document.getElementById('admin-edit-fields');
+      const adminEditBadge = document.getElementById('admin-edit-badge');
+      const adminEditTitle = document.getElementById('admin-edit-title');
+      const adminEditSubtitle = document.getElementById('admin-edit-subtitle');
+      const adminEditSaveBtn = document.getElementById('admin-edit-save-btn');
+      const adminEditCloseBtn = document.getElementById('admin-edit-close-btn');
+      const adminEditCancelBtn = document.getElementById('admin-edit-cancel-btn');
+
+      const adminDelModal = document.getElementById('admin-account-delete-modal');
+      const adminDelBadge = document.getElementById('admin-del-badge');
+      const adminDelTitle = document.getElementById('admin-del-title');
+      const adminDelDesc = document.getElementById('admin-del-desc');
+      const adminDelConfirmBtn = document.getElementById('admin-del-confirm-btn');
+      const adminDelCloseBtn = document.getElementById('admin-del-close-btn');
+      const adminDelCancelBtn = document.getElementById('admin-del-cancel-btn');
+
+      let activeEditTarget = null;
+      let activeDeleteTarget = null;
+
+      function closeAdminEditModal() {
+        activeEditTarget = null;
+        if (adminEditModal) adminEditModal.classList.add('hidden');
+        if (adminEditFields) adminEditFields.innerHTML = '';
+      }
+
+      function closeAdminDeleteModal() {
+        activeDeleteTarget = null;
+        if (adminDelModal) adminDelModal.classList.add('hidden');
+      }
+
+      [adminEditCloseBtn, adminEditCancelBtn].forEach(btn => {
+        if (btn) btn.addEventListener('click', closeAdminEditModal);
+      });
+      if (adminEditModal) {
+        adminEditModal.addEventListener('click', (e) => {
+          if (e.target === adminEditModal) closeAdminEditModal();
+        });
+      }
+      [adminDelCloseBtn, adminDelCancelBtn].forEach(btn => {
+        if (btn) btn.addEventListener('click', closeAdminDeleteModal);
+      });
+      if (adminDelModal) {
+        adminDelModal.addEventListener('click', (e) => {
+          if (e.target === adminDelModal) closeAdminDeleteModal();
+        });
+      }
+
+      function isMaskedContactValue(val) {
+        const s = String(val || '').trim();
+        return !s || s.includes('•••') || s.includes('***') || s.toLowerCase().includes('unlocks after');
+      }
+
+      function openAdminAccountEditModal(kind, targetId) {
+        if (!adminEditModal || !adminEditFields) return;
+        const fb = window.UniNestFirebase;
+
+        if (kind === 'vendor') {
+          const v = state.accounts.find(a => a.id === targetId && a.role === 'vendor');
+          if (!v) return;
+          activeEditTarget = { kind: 'vendor', id: v.id };
+          if (adminEditBadge) {
+            adminEditBadge.textContent = 'Edit Vendor Account';
+            adminEditBadge.className = 'inline-block px-2.5 py-0.5 rounded text-[10px] font-extrabold uppercase tracking-wider bg-orange-500/15 text-orange-600 dark:text-orange-400';
+          }
+          if (adminEditTitle) adminEditTitle.textContent = `Edit ${v.name}`;
+          if (adminEditSubtitle) adminEditSubtitle.textContent = 'Update vendor storefront details, wallet balance, or sign-in credentials.';
+          if (adminEditSaveBtn) adminEditSaveBtn.className = 'w-full sm:w-auto px-5 py-2.5 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-xs font-extrabold uppercase cursor-pointer';
+
+          adminEditFields.innerHTML = `
+            <div>
+              <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Vendor Business Name *</label>
+              <input type="text" id="ae-v-name" required minlength="2" value="${escapeHtml(v.name || '')}" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">University *</label>
+              <input type="text" id="ae-v-uni" required minlength="2" value="${escapeHtml(v.university || inferVendorUniversity(v.location) || '')}" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Location / Gate *</label>
+                <input type="text" id="ae-v-loc" required minlength="2" value="${escapeHtml(v.location || '')}" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Wallet Balance (₦)</label>
+                <input type="number" id="ae-v-bal" min="0" value="${Number(v.balance || 0)}" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono text-slate-900 dark:text-white">
+              </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Login Name *</label>
+                <input type="text" id="ae-v-login" required minlength="2" value="${escapeHtml(v.loginName || '')}" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Login Code * (min 4 chars)</label>
+                <div class="flex gap-1.5">
+                  <input type="text" id="ae-v-code" required minlength="4" value="${escapeHtml(v.code || '')}" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono font-bold text-slate-900 dark:text-white">
+                  <button type="button" data-ae-gen="VND" class="px-2.5 py-2 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-[11px] font-bold cursor-pointer shrink-0">New</button>
+                </div>
+              </div>
+            </div>
+          `;
+        } else if (kind === 'scout') {
+          const s = state.accounts.find(a => a.id === targetId && a.role === 'scout');
+          if (!s) return;
+          activeEditTarget = { kind: 'scout', id: s.id };
+          const baseFee = Number(s.baseFee || (s.unlockFee ? Math.round(Number(s.unlockFee) / 1.10) : 3000));
+          const pubFee = Number(s.unlockFee || Math.round(baseFee * 1.10));
+          const rawPhone = !isMaskedContactValue(s.phone) ? s.phone : '';
+
+          if (adminEditBadge) {
+            adminEditBadge.textContent = 'Edit Campus Scout';
+            adminEditBadge.className = 'inline-block px-2.5 py-0.5 rounded text-[10px] font-extrabold uppercase tracking-wider bg-sky-500/15 text-sky-600 dark:text-sky-400';
+          }
+          if (adminEditTitle) adminEditTitle.textContent = `Edit ${s.name}`;
+          if (adminEditSubtitle) adminEditSubtitle.textContent = 'Update scout directory info, base fee, earnings balance, or login access code.';
+          if (adminEditSaveBtn) adminEditSaveBtn.className = 'w-full sm:w-auto px-5 py-2.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-extrabold uppercase cursor-pointer';
+
+          adminEditFields.innerHTML = `
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Full Name *</label>
+                <input type="text" id="ae-s-name" required minlength="2" value="${escapeHtml(s.name || '')}" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">University / Campus *</label>
+                <input type="text" id="ae-s-loc" required minlength="2" value="${escapeHtml(s.location || '')}" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Specialty / Services *</label>
+              <input type="text" id="ae-s-spec" required minlength="2" value="${escapeHtml(s.specialty || '')}" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Phone / WhatsApp</label>
+                <input type="tel" id="ae-s-phone" value="${escapeHtml(rawPhone)}" placeholder="${rawPhone ? '+234 806 000 0000' : 'Leave blank to keep current phone'}" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Scout Base Fee (₦) *</label>
+                <input type="number" id="ae-s-fee" required min="500" value="${baseFee}" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono text-slate-900 dark:text-white">
+              </div>
+            </div>
+            <div id="ae-s-fee-preview" class="p-2.5 rounded-lg bg-sky-500/10 border border-sky-500/25 text-[11px] font-semibold text-sky-700 dark:text-sky-300">
+              Published Fee (+10%): <strong class="font-mono">₦${pubFee.toLocaleString()}</strong> · Scout Gets: <strong class="font-mono">₦${baseFee.toLocaleString()}</strong> · Admin 10%: <strong class="font-mono">₦${Math.max(0, pubFee - baseFee).toLocaleString()}</strong>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Short Bio</label>
+              <textarea id="ae-s-bio" rows="2" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">${escapeHtml(s.bio || '')}</textarea>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <div>
+                <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Earnings (₦)</label>
+                <input type="number" id="ae-s-bal" min="0" value="${Number(s.balance || 0)}" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono text-slate-900 dark:text-white">
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Login Name *</label>
+                <input type="text" id="ae-s-login" required minlength="2" value="${escapeHtml(s.loginName || '')}" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Access Code *</label>
+                <div class="flex gap-1">
+                  <input type="text" id="ae-s-code" required minlength="4" value="${escapeHtml(s.code || '')}" class="w-full px-2 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono font-bold text-slate-900 dark:text-white">
+                  <button type="button" data-ae-gen="SCT" class="px-2 py-2 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-[10px] font-bold cursor-pointer shrink-0">New</button>
+                </div>
+              </div>
+            </div>
+            <label class="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer pt-1">
+              <input type="checkbox" id="ae-s-active" ${s.active !== false ? 'checked' : ''} class="rounded border-slate-300 text-sky-600 focus:ring-sky-500">
+              Published in Campus Scouts directory
+            </label>
+          `;
+
+          const sFeeIn = document.getElementById('ae-s-fee');
+          const sFeePrev = document.getElementById('ae-s-fee-preview');
+          if (sFeeIn && sFeePrev) {
+            sFeeIn.addEventListener('input', () => {
+              const b = Math.max(0, Number(sFeeIn.value || 0));
+              const pub = Math.round(b * 1.10);
+              sFeePrev.innerHTML = `Published Fee (+10%): <strong class="font-mono">₦${pub.toLocaleString()}</strong> · Scout Gets: <strong class="font-mono">₦${b.toLocaleString()}</strong> · Admin 10%: <strong class="font-mono">₦${Math.max(0, pub - b).toLocaleString()}</strong>`;
+            });
+          }
+
+          if (!rawPhone && fb && latestCloudSnap?.user?.isAdmin && typeof fb.fetchPrivateContact === 'function') {
+            void fb.fetchPrivateContact('scout', s.id).then((priv) => {
+              const phoneEl = document.getElementById('ae-s-phone');
+              if (phoneEl && !phoneEl.value.trim() && priv && priv.phone) {
+                phoneEl.value = priv.phone;
+              }
+            });
+          }
+        } else if (kind === 'project_helper') {
+          let h = state.projectHelpers.find(x => x.id === targetId) || null;
+          let acc = h
+            ? (state.accounts.find(a => a.role === 'project_helper' && a.helperId === h.id) || null)
+            : (state.accounts.find(a => a.role === 'project_helper' && (a.id === targetId || a.helperId === targetId)) || null);
+          if (!h && acc && acc.helperId) {
+            h = state.projectHelpers.find(x => x.id === acc.helperId) || null;
+          }
+          if (!h && !acc) return;
+          const helperData = h || {
+            id: acc.helperId || acc.id,
+            name: acc.name,
+            campus: acc.location || 'Campus',
+            specialty: 'Academic Research',
+            bio: '',
+            baseFee: 5000,
+            unlockFee: 5500,
+            active: true,
+            photo: acc.avatar || '',
+          };
+          activeEditTarget = { kind: 'project_helper', helperId: helperData.id, accountId: acc ? acc.id : '' };
+          const baseFee = Number(helperData.baseFee || (helperData.unlockFee ? Math.round(Number(helperData.unlockFee) / 1.10) : 5000));
+          const pubFee = Number(helperData.unlockFee || Math.round(baseFee * 1.10));
+          const rawPhone = !isMaskedContactValue(helperData.phone) ? helperData.phone : '';
+          const rawEmail = !isMaskedContactValue(helperData.email) ? helperData.email : '';
+
+          if (adminEditBadge) {
+            adminEditBadge.textContent = 'Edit Project Helper';
+            adminEditBadge.className = 'inline-block px-2.5 py-0.5 rounded text-[10px] font-extrabold uppercase tracking-wider bg-emerald-500/15 text-emerald-600 dark:text-emerald-400';
+          }
+          if (adminEditTitle) adminEditTitle.textContent = `Edit ${helperData.name}`;
+          if (adminEditSubtitle) adminEditSubtitle.textContent = 'Update helper profile, contact fee, wallet balance, or login credentials.';
+          if (adminEditSaveBtn) adminEditSaveBtn.className = 'w-full sm:w-auto px-5 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold uppercase cursor-pointer';
+
+          adminEditFields.innerHTML = `
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Helper Full Name *</label>
+                <input type="text" id="ae-h-name" required minlength="2" value="${escapeHtml(helperData.name || '')}" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Campus / Location *</label>
+                <input type="text" id="ae-h-campus" required minlength="2" value="${escapeHtml(helperData.campus || '')}" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Specialty / Subjects *</label>
+              <input type="text" id="ae-h-spec" required minlength="2" value="${escapeHtml(helperData.specialty || '')}" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Phone / WhatsApp</label>
+                <input type="tel" id="ae-h-phone" value="${escapeHtml(rawPhone)}" placeholder="${rawPhone ? '+234 803 123 4567' : 'Leave blank to keep current phone'}" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Helper Email</label>
+                <input type="email" id="ae-h-email" value="${escapeHtml(rawEmail)}" placeholder="${rawEmail ? 'helper@uninestnigeria.com' : 'Leave blank to keep current email'}" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Helper Base Fee (₦) *</label>
+              <input type="number" id="ae-h-fee" required min="500" value="${baseFee}" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono text-slate-900 dark:text-white">
+            </div>
+            <div id="ae-h-fee-preview" class="p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/25 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+              Published Fee (+10%): <strong class="font-mono">₦${pubFee.toLocaleString()}</strong> · Helper Gets: <strong class="font-mono">₦${baseFee.toLocaleString()}</strong> · Admin 10%: <strong class="font-mono">₦${Math.max(0, pubFee - baseFee).toLocaleString()}</strong>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Short Bio</label>
+              <textarea id="ae-h-bio" rows="2" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">${escapeHtml(helperData.bio || '')}</textarea>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <div>
+                <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Wallet (₦)</label>
+                <input type="number" id="ae-h-bal" min="0" value="${Number(acc ? acc.balance : 0)}" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono text-slate-900 dark:text-white">
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Login Name *</label>
+                <input type="text" id="ae-h-login" required minlength="2" value="${escapeHtml(acc ? acc.loginName : helperData.name.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 12))}" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Access Code *</label>
+                <div class="flex gap-1">
+                  <input type="text" id="ae-h-code" required minlength="4" value="${escapeHtml(acc ? acc.code : generateCode('PRJ'))}" class="w-full px-2 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono font-bold text-slate-900 dark:text-white">
+                  <button type="button" data-ae-gen="PRJ" class="px-2 py-2 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-[10px] font-bold cursor-pointer shrink-0">New</button>
+                </div>
+              </div>
+            </div>
+            <label class="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer pt-1">
+              <input type="checkbox" id="ae-h-active" ${helperData.active !== false ? 'checked' : ''} class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500">
+              Published in Project Helpers directory
+            </label>
+          `;
+
+          const hFeeIn = document.getElementById('ae-h-fee');
+          const hFeePrev = document.getElementById('ae-h-fee-preview');
+          if (hFeeIn && hFeePrev) {
+            hFeeIn.addEventListener('input', () => {
+              const b = Math.max(0, Number(hFeeIn.value || 0));
+              const pub = Math.round(b * 1.10);
+              hFeePrev.innerHTML = `Published Fee (+10%): <strong class="font-mono">₦${pub.toLocaleString()}</strong> · Helper Gets: <strong class="font-mono">₦${b.toLocaleString()}</strong> · Admin 10%: <strong class="font-mono">₦${Math.max(0, pub - b).toLocaleString()}</strong>`;
+            });
+          }
+
+          if ((!rawPhone || !rawEmail) && fb && latestCloudSnap?.user?.isAdmin && typeof fb.fetchPrivateContact === 'function') {
+            void fb.fetchPrivateContact('helper', helperData.id).then((priv) => {
+              const phoneEl = document.getElementById('ae-h-phone');
+              const emailEl = document.getElementById('ae-h-email');
+              if (phoneEl && !phoneEl.value.trim() && priv && priv.phone) phoneEl.value = priv.phone;
+              if (emailEl && !emailEl.value.trim() && priv && priv.email) emailEl.value = priv.email;
+            });
+          }
+        } else {
+          return;
+        }
+
+        adminEditFields.querySelectorAll('[data-ae-gen]').forEach(genBtn => {
+          genBtn.addEventListener('click', () => {
+            const pfx = genBtn.getAttribute('data-ae-gen') || 'USR';
+            const input = adminEditFields.querySelector('#ae-v-code, #ae-s-code, #ae-h-code');
+            if (input) input.value = generateCode(pfx);
+          });
+        });
+
+        adminEditModal.classList.remove('hidden');
+      }
+
+      if (adminEditForm) {
+        adminEditForm.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          if (!activeEditTarget) return;
+          const fb = window.UniNestFirebase;
+          const isReservedAdminLogin = (ln) => ['superadmin', ...DEPT_ADMIN_LOGINS].includes(ln);
+
+          if (adminEditSaveBtn) {
+            adminEditSaveBtn.disabled = true;
+            adminEditSaveBtn.textContent = 'Saving...';
+          }
+          try {
+            if (activeEditTarget.kind === 'vendor') {
+              const v = state.accounts.find(a => a.id === activeEditTarget.id && a.role === 'vendor');
+              if (!v) return;
+              const name = (document.getElementById('ae-v-name')?.value || '').trim();
+              const uni = (document.getElementById('ae-v-uni')?.value || '').trim();
+              const loc = (document.getElementById('ae-v-loc')?.value || '').trim();
+              const bal = Math.max(0, Number(document.getElementById('ae-v-bal')?.value || 0));
+              const loginName = (document.getElementById('ae-v-login')?.value || '').trim().toLowerCase();
+              const code = (document.getElementById('ae-v-code')?.value || '').trim();
+
+              if (name.length < 2 || uni.length < 2 || loc.length < 2 || loginName.length < 2) {
+                showToast('Details Too Short', 'Business name, university, location, and login name must each be at least 2 characters.');
+                return;
+              }
+              if (code.length < 4) {
+                showToast('Code Too Short', 'Login code / password must be at least 4 characters.');
+                return;
+              }
+              if (isReservedAdminLogin(loginName) || state.accounts.some(a => a.id !== v.id && String(a.loginName || '').trim().toLowerCase() === loginName)) {
+                showToast('Login Name Unavailable', `"${loginName}" is already used by another account.`);
+                return;
+              }
+
+              const oldSnap = { ...v };
+              v.name = name;
+              v.university = uni;
+              v.location = loc;
+              v.balance = bal;
+              v.loginName = loginName;
+              v.code = code;
+              saveState();
+
+              if (fb && latestCloudSnap?.user?.isAdmin && typeof fb.updateVendorAccount === 'function') {
+                await fb.updateVendorAccount(oldSnap, v);
+              }
+              closeAdminEditModal();
+              renderPartnersView();
+              if (currentView === 'market') renderMarketplace();
+              showToast('Vendor Updated', `${v.name} account changes have been saved.`);
+            } else if (activeEditTarget.kind === 'scout') {
+              const s = state.accounts.find(a => a.id === activeEditTarget.id && a.role === 'scout');
+              if (!s) return;
+              const name = (document.getElementById('ae-s-name')?.value || '').trim();
+              const loc = (document.getElementById('ae-s-loc')?.value || '').trim();
+              const spec = (document.getElementById('ae-s-spec')?.value || '').trim() || 'Clearance & Campus Support';
+              const rawPhone = (document.getElementById('ae-s-phone')?.value || '').trim();
+              const baseFee = Math.max(500, Number(document.getElementById('ae-s-fee')?.value || 3000));
+              const unlockFee = Math.round(baseFee * 1.10);
+              const bio = (document.getElementById('ae-s-bio')?.value || '').trim();
+              const bal = Math.max(0, Number(document.getElementById('ae-s-bal')?.value || 0));
+              const loginName = (document.getElementById('ae-s-login')?.value || '').trim().toLowerCase();
+              const code = (document.getElementById('ae-s-code')?.value || '').trim();
+              const isActive = Boolean(document.getElementById('ae-s-active')?.checked);
+
+              if (name.length < 2 || loc.length < 2 || loginName.length < 2) {
+                showToast('Details Too Short', 'Name, university, and login name must be at least 2 characters.');
+                return;
+              }
+              if (code.length < 4) {
+                showToast('Code Too Short', 'Access code must be at least 4 characters.');
+                return;
+              }
+              if (rawPhone && rawPhone.length < 6) {
+                showToast('Phone Too Short', 'Enter a valid phone number or leave blank to keep the existing one.');
+                return;
+              }
+              if (isReservedAdminLogin(loginName) || state.accounts.some(a => a.id !== s.id && String(a.loginName || '').trim().toLowerCase() === loginName)) {
+                showToast('Login Name Unavailable', `"${loginName}" is already used by another account.`);
+                return;
+              }
+
+              const oldSnap = { ...s };
+              s.name = name;
+              s.location = loc;
+              s.specialty = spec;
+              s.baseFee = baseFee;
+              s.unlockFee = unlockFee;
+              s.bio = bio;
+              s.balance = bal;
+              s.loginName = loginName;
+              s.code = code;
+              s.active = isActive;
+              if (rawPhone) {
+                s.phone = rawPhone;
+                s.whatsapp = rawPhone.replace(/\D/g, '') || s.whatsapp || '2349039847154';
+              }
+              saveState();
+
+              if (fb && latestCloudSnap?.user?.isAdmin && typeof fb.updateCampusScoutAccount === 'function') {
+                await fb.updateCampusScoutAccount(oldSnap, s);
+              }
+              closeAdminEditModal();
+              renderPartnersView();
+              if (currentView === 'scouts') renderCampusScouts();
+              showToast('Campus Scout Updated', `${s.name} saved (₦${unlockFee.toLocaleString()} published fee).`);
+            } else if (activeEditTarget.kind === 'project_helper') {
+              let h = state.projectHelpers.find(x => x.id === activeEditTarget.helperId) || null;
+              let acc = activeEditTarget.accountId
+                ? (state.accounts.find(a => a.id === activeEditTarget.accountId) || null)
+                : (h ? state.accounts.find(a => a.role === 'project_helper' && a.helperId === h.id) || null : null);
+
+              const name = (document.getElementById('ae-h-name')?.value || '').trim();
+              const campus = (document.getElementById('ae-h-campus')?.value || '').trim();
+              const spec = (document.getElementById('ae-h-spec')?.value || '').trim() || 'Academic Support';
+              const rawPhone = (document.getElementById('ae-h-phone')?.value || '').trim();
+              const rawEmail = (document.getElementById('ae-h-email')?.value || '').trim();
+              const baseFee = Math.max(500, Number(document.getElementById('ae-h-fee')?.value || 5000));
+              const unlockFee = Math.round(baseFee * 1.10);
+              const bio = (document.getElementById('ae-h-bio')?.value || '').trim();
+              const bal = Math.max(0, Number(document.getElementById('ae-h-bal')?.value || 0));
+              const loginName = (document.getElementById('ae-h-login')?.value || '').trim().toLowerCase();
+              const code = (document.getElementById('ae-h-code')?.value || '').trim();
+              const isActive = Boolean(document.getElementById('ae-h-active')?.checked);
+
+              if (name.length < 2 || campus.length < 2 || loginName.length < 2) {
+                showToast('Details Too Short', 'Helper name, campus, and login name must be at least 2 characters.');
+                return;
+              }
+              if (code.length < 4) {
+                showToast('Code Too Short', 'Access code must be at least 4 characters.');
+                return;
+              }
+              if (rawPhone && rawPhone.length < 6) {
+                showToast('Phone Too Short', 'Enter a valid phone number or leave blank to keep the existing one.');
+                return;
+              }
+              if (rawEmail && (!rawEmail.includes('@') || rawEmail.length < 3)) {
+                showToast('Invalid Email', 'Enter a valid email address or leave blank to keep the existing one.');
+                return;
+              }
+              if (isReservedAdminLogin(loginName) || state.accounts.some(a => (!acc || a.id !== acc.id) && String(a.loginName || '').trim().toLowerCase() === loginName)) {
+                showToast('Login Name Unavailable', `"${loginName}" is already used by another account.`);
+                return;
+              }
+
+              const oldHelperSnap = h ? { ...h } : null;
+              const oldAccSnap = acc ? { ...acc } : null;
+              if (!h) {
+                h = { id: activeEditTarget.helperId, name, campus, specialty: spec, bio, baseFee, unlockFee, active: isActive, photo: acc?.avatar || '', reviews: [] };
+                state.projectHelpers.unshift(h);
+              } else {
+                h.name = name;
+                h.campus = campus;
+                h.specialty = spec;
+                h.baseFee = baseFee;
+                h.unlockFee = unlockFee;
+                h.bio = bio;
+                h.active = isActive;
+                if (rawPhone) {
+                  h.phone = rawPhone;
+                  h.whatsapp = rawPhone.replace(/\D/g, '') || h.whatsapp || '2349039847154';
+                }
+                if (rawEmail) {
+                  h.email = rawEmail;
+                }
+              }
+
+              if (!acc) {
+                acc = { id: `ph-${Date.now()}`, role: 'project_helper', helperId: h.id, name, location: campus, loginName, code, balance: bal, avatar: h.photo || '' };
+                state.accounts.push(acc);
+              } else {
+                acc.helperId = h.id;
+                acc.name = name;
+                acc.location = campus;
+                acc.loginName = loginName;
+                acc.code = code;
+                acc.balance = bal;
+              }
+              saveState();
+
+              if (fb && latestCloudSnap?.user?.isAdmin && typeof fb.updateProjectHelperAccount === 'function') {
+                await fb.updateProjectHelperAccount(oldHelperSnap, oldAccSnap, h, acc);
+              }
+              closeAdminEditModal();
+              renderPartnersView();
+              if (currentView === 'projects') renderProjectHelpers();
+              showToast('Project Helper Updated', `${h.name} saved (₦${unlockFee.toLocaleString()} published fee).`);
+            }
+          } catch (err) {
+            showToast('Update Failed', (err && err.message) || 'Could not save account changes.');
+          } finally {
+            if (adminEditSaveBtn) {
+              adminEditSaveBtn.disabled = false;
+              adminEditSaveBtn.textContent = 'Save Changes';
+            }
+          }
+        });
+      }
+
+      function openAdminAccountDeleteModal(kind, targetId) {
+        if (!adminDelModal) return;
+
+        if (kind === 'vendor') {
+          const v = state.accounts.find(a => a.id === targetId && a.role === 'vendor');
+          if (!v || DEPT_ADMIN_ROLES.includes(v.role) || v.role === 'super_admin') return;
+          const prodCount = (state.products || []).filter(p => p.vendorId === v.id).length;
+          activeDeleteTarget = { kind: 'vendor', id: v.id };
+          if (adminDelBadge) adminDelBadge.textContent = 'Delete Vendor';
+          if (adminDelTitle) adminDelTitle.textContent = `Delete ${v.name}?`;
+          if (adminDelDesc) {
+            adminDelDesc.textContent = `This will permanently delete the vendor account "${v.name}" (login: ${v.loginName || 'N/A'})${prodCount > 0 ? ` and ${prodCount} marketplace product${prodCount === 1 ? '' : 's'} linked to this vendor` : ''}. This action cannot be undone.`;
+          }
+        } else if (kind === 'scout') {
+          const s = state.accounts.find(a => a.id === targetId && a.role === 'scout');
+          if (!s) return;
+          activeDeleteTarget = { kind: 'scout', id: s.id };
+          if (adminDelBadge) adminDelBadge.textContent = 'Delete Campus Scout';
+          if (adminDelTitle) adminDelTitle.textContent = `Delete ${s.name}?`;
+          if (adminDelDesc) {
+            adminDelDesc.textContent = `This will permanently delete Campus Scout "${s.name}" (login: ${s.loginName || 'N/A'}) from the directory and partner login. This action cannot be undone.`;
+          }
+        } else if (kind === 'project_helper') {
+          let h = state.projectHelpers.find(x => x.id === targetId) || null;
+          const acc = h
+            ? (state.accounts.find(a => a.role === 'project_helper' && a.helperId === h.id) || null)
+            : (state.accounts.find(a => a.role === 'project_helper' && (a.id === targetId || a.helperId === targetId)) || null);
+          if (!h && acc && acc.helperId) {
+            h = state.projectHelpers.find(x => x.id === acc.helperId) || null;
+          }
+          if (!h && !acc) return;
+          const helperId = h ? h.id : (acc.helperId || acc.id);
+          const displayName = (h && h.name) || (acc && acc.name) || 'Project Helper';
+          activeDeleteTarget = { kind: 'project_helper', helperId, accountId: acc ? acc.id : '' };
+          if (adminDelBadge) adminDelBadge.textContent = 'Delete Project Helper';
+          if (adminDelTitle) adminDelTitle.textContent = `Delete ${displayName}?`;
+          if (adminDelDesc) {
+            adminDelDesc.textContent = `This will permanently delete Project Helper "${displayName}"${acc ? ` (login: ${acc.loginName || 'N/A'})` : ''} from the Project Helpers directory and partner login. This action cannot be undone.`;
+          }
+        } else {
+          return;
+        }
+
+        adminDelModal.classList.remove('hidden');
+      }
+
+      if (adminDelConfirmBtn) {
+        adminDelConfirmBtn.addEventListener('click', async () => {
+          if (!activeDeleteTarget) return;
+          const fb = window.UniNestFirebase;
+          adminDelConfirmBtn.disabled = true;
+          adminDelConfirmBtn.textContent = 'Deleting...';
+          try {
+            if (activeDeleteTarget.kind === 'vendor') {
+              const v = state.accounts.find(a => a.id === activeDeleteTarget.id && a.role === 'vendor');
+              if (!v) {
+                closeAdminDeleteModal();
+                return;
+              }
+              const oldSnap = { ...v };
+              locallyDeletedIds.add(v.id);
+              (state.products || []).forEach(p => {
+                if (p.vendorId === v.id) locallyDeletedIds.add(p.id);
+              });
+              state.accounts = state.accounts.filter(a => a.id !== v.id);
+              state.products = (state.products || []).filter(p => p.vendorId !== v.id);
+              if (state.sessionAccountId === v.id) state.sessionAccountId = null;
+              saveState();
+
+              if (fb && latestCloudSnap?.user?.isAdmin && typeof fb.deleteVendorAccount === 'function') {
+                await fb.deleteVendorAccount(oldSnap);
+              }
+              closeAdminDeleteModal();
+              renderPartnersView();
+              if (currentView === 'market') renderMarketplace();
+              showToast('Vendor Deleted', `${oldSnap.name} and its products have been removed.`);
+            } else if (activeDeleteTarget.kind === 'scout') {
+              const s = state.accounts.find(a => a.id === activeDeleteTarget.id && a.role === 'scout');
+              if (!s) {
+                closeAdminDeleteModal();
+                return;
+              }
+              const oldSnap = { ...s };
+              locallyDeletedIds.add(s.id);
+              state.accounts = state.accounts.filter(a => a.id !== s.id);
+              if (state.sessionAccountId === s.id) state.sessionAccountId = null;
+              saveState();
+
+              if (fb && latestCloudSnap?.user?.isAdmin && typeof fb.deleteCampusScoutAccount === 'function') {
+                await fb.deleteCampusScoutAccount(oldSnap);
+              }
+              closeAdminDeleteModal();
+              renderPartnersView();
+              if (currentView === 'scouts') renderCampusScouts();
+              showToast('Campus Scout Deleted', `${oldSnap.name} has been removed.`);
+            } else if (activeDeleteTarget.kind === 'project_helper') {
+              const h = state.projectHelpers.find(x => x.id === activeDeleteTarget.helperId) || null;
+              const acc = activeDeleteTarget.accountId
+                ? (state.accounts.find(a => a.id === activeDeleteTarget.accountId) || null)
+                : (h ? state.accounts.find(a => a.role === 'project_helper' && a.helperId === h.id) || null : null);
+              const oldHelperSnap = h ? { ...h } : { id: activeDeleteTarget.helperId, name: acc?.name || 'Project Helper' };
+              const oldAccSnap = acc ? { ...acc } : null;
+
+              locallyDeletedIds.add(oldHelperSnap.id);
+              if (acc && acc.id) locallyDeletedIds.add(acc.id);
+              state.projectHelpers = (state.projectHelpers || []).filter(x => x.id !== oldHelperSnap.id);
+              if (acc) {
+                state.accounts = state.accounts.filter(a => a.id !== acc.id && a.helperId !== oldHelperSnap.id);
+                if (state.sessionAccountId === acc.id) state.sessionAccountId = null;
+              }
+              saveState();
+
+              if (fb && latestCloudSnap?.user?.isAdmin && typeof fb.deleteProjectHelperAccount === 'function') {
+                await fb.deleteProjectHelperAccount(oldHelperSnap, oldAccSnap);
+              }
+              closeAdminDeleteModal();
+              renderPartnersView();
+              if (currentView === 'projects') renderProjectHelpers();
+              showToast('Project Helper Deleted', `${oldHelperSnap.name} has been removed.`);
+            }
+          } catch (err) {
+            showToast('Delete Failed', (err && err.message) || 'Could not delete account.');
+          } finally {
+            adminDelConfirmBtn.disabled = false;
+            adminDelConfirmBtn.textContent = 'Delete Account';
+          }
+        });
+      }
 
       function renderSuperAdminSecurityList(containerEl) {
         if (!containerEl) return;
@@ -5089,6 +5784,55 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
 
         const totalAdmin10Generated = marketAdminBal + scoutsAdminBal + helpersAdminBal;
         const totalPlatformGenerated = confirmedOrdersTotal + scoutsGeneratedTotal + helpersGeneratedTotal;
+
+        const createdEntries = [
+          ...vendorList.map(v => ({
+            kind: 'vendor',
+            targetId: v.id,
+            badge: 'Vendor',
+            badgeTone: 'bg-orange-500/15 text-orange-600 dark:text-orange-400',
+            name: v.name,
+            sub: `${v.university || inferVendorUniversity(v.location)} · ${v.location || ''}`,
+            loginName: v.loginName,
+            code: v.code,
+            balance: Number(v.balance || 0),
+            avatar: v.avatar || '',
+            avatarBg: 'bg-orange-500',
+          })),
+          ...scoutList.map(s => ({
+            kind: 'scout',
+            targetId: s.id,
+            badge: 'Campus Scout',
+            badgeTone: 'bg-sky-500/15 text-sky-600 dark:text-sky-400',
+            name: s.name,
+            sub: `${s.location || ''} · ₦${Number(s.unlockFee || 3300).toLocaleString()}`,
+            loginName: s.loginName,
+            code: s.code,
+            balance: Number(s.balance || 0),
+            avatar: s.avatar || '',
+            avatarBg: 'bg-sky-600',
+          })),
+          ...(state.projectHelpers || []).map(h => {
+            const hAcc = helperList.find(a => a.helperId === h.id) || null;
+            return {
+              kind: 'project_helper',
+              targetId: h.id,
+              badge: 'Project Helper',
+              badgeTone: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400',
+              name: h.name,
+              sub: `${h.campus || ''} · ₦${Number(h.unlockFee || 5500).toLocaleString()}`,
+              loginName: hAcc ? hAcc.loginName : 'N/A',
+              code: hAcc ? hAcc.code : 'N/A',
+              balance: Number(hAcc ? hAcc.balance : 0),
+              avatar: h.photo || (hAcc ? hAcc.avatar : '') || '',
+              avatarBg: 'bg-emerald-600',
+            };
+          }),
+        ];
+
+        const filteredEntries = saAccountsFilter === 'all'
+          ? createdEntries
+          : createdEntries.filter(item => item.kind === saAccountsFilter);
 
         const balancesOverviewHtml = `
           <div class="p-4 rounded-xl bg-indigo-500/5 border border-indigo-500/25 space-y-3 mb-2">
@@ -5125,46 +5869,104 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
           </div>
         `;
 
-        if (deptAdmins.length === 0) {
-          containerEl.innerHTML = balancesOverviewHtml + `<p class="text-xs text-slate-500 dark:text-slate-400">Connecting department admin records...</p>`;
-          return;
-        }
-
-        containerEl.innerHTML = balancesOverviewHtml + deptAdmins.map(acc => {
-          const roleTitle = roleDisplayNames[acc.role] || acc.role;
-          const badgeTone = acc.role === 'vendor_admin'
-            ? 'bg-orange-500/15 text-orange-600 dark:text-orange-400'
-            : acc.role === 'scout_admin'
-              ? 'bg-sky-500/15 text-sky-600 dark:text-sky-400'
-              : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400';
-          const prefix = acc.role === 'vendor_admin' ? 'VND' : acc.role === 'scout_admin' ? 'SCT' : 'PRJ';
-          return `
-            <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 space-y-3" data-sa-row="${escapeHtml(acc.id)}">
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <div class="min-w-0 flex-1">
-                  <span class="inline-block px-2 py-0.5 rounded text-[10px] font-extrabold uppercase ${badgeTone}">${escapeHtml(roleTitle)}</span>
-                  <h3 class="text-sm font-black text-slate-950 dark:text-white mt-1">${escapeHtml(acc.name)}</h3>
-                  <p class="text-[11px] text-slate-500 dark:text-slate-400 break-words">
-                    Login Name: <strong class="font-mono text-slate-900 dark:text-white">${escapeHtml(acc.loginName)}</strong>
-                    · Current Password:
-                    <span class="font-mono font-bold text-indigo-600 dark:text-indigo-400" data-sa-cur-code data-masked="1" data-raw="${escapeHtml(acc.code || '')}">••••••••</span>
-                    <button type="button" data-sa-toggle-cur class="ml-1 text-[10px] font-bold underline text-slate-600 dark:text-slate-300 cursor-pointer">Show</button>
-                  </p>
-                </div>
-                <button type="button" data-sa-open-dash="${escapeHtml(acc.id)}" class="px-3 py-1.5 rounded-lg bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:bg-orange-500 hover:text-white text-[11px] font-bold transition cursor-pointer shrink-0">
-                  Open Dashboard →
-                </button>
+        const createdAccountsHtml = `
+          <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 space-y-3 mt-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <div class="min-w-0">
+                <h3 class="text-sm font-black text-slate-950 dark:text-white">Created Partner Accounts (${createdEntries.length})</h3>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400">Edit details, reset login credentials, or delete any created Vendor, Campus Scout, or Project Helper account.</p>
               </div>
-              <div class="flex flex-col sm:flex-row gap-2">
-                <input type="text" data-sa-new-input placeholder="Enter new password for ${escapeHtml(roleTitle)}..." class="flex-1 px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-mono text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500">
-                <div class="flex gap-2 shrink-0">
-                  <button type="button" data-sa-rand="${escapeHtml(prefix)}" class="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px] font-bold text-slate-700 dark:text-slate-200 hover:border-indigo-500 cursor-pointer">Random</button>
-                  <button type="button" data-sa-save="${escapeHtml(acc.id)}" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold cursor-pointer whitespace-nowrap">Update Password</button>
-                </div>
+              <div class="flex flex-wrap gap-1.5">
+                <button type="button" data-sa-acc-filter="all" class="px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer ${saAccountsFilter === 'all' ? 'bg-indigo-600 text-white' : 'bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300'}">All (${createdEntries.length})</button>
+                <button type="button" data-sa-acc-filter="vendor" class="px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer ${saAccountsFilter === 'vendor' ? 'bg-orange-500 text-white' : 'bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300'}">Vendors (${vendorList.length})</button>
+                <button type="button" data-sa-acc-filter="scout" class="px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer ${saAccountsFilter === 'scout' ? 'bg-sky-600 text-white' : 'bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300'}">Scouts (${scoutList.length})</button>
+                <button type="button" data-sa-acc-filter="project_helper" class="px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer ${saAccountsFilter === 'project_helper' ? 'bg-emerald-600 text-white' : 'bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300'}">Helpers (${(state.projectHelpers || []).length})</button>
               </div>
             </div>
-          `;
-        }).join('');
+            ${filteredEntries.length === 0 ? `<p class="text-xs text-slate-500 dark:text-slate-400">No created accounts found in this category.</p>` : `
+              <div class="space-y-2.5 max-h-96 overflow-y-auto pr-1">
+                ${filteredEntries.map(item => `
+                  <div class="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                    <div class="flex items-start gap-2.5 min-w-0 flex-1">
+                      ${renderAvatarBoxHtml(item.avatar, item.name, 'w-10 h-10 rounded-lg shrink-0 border border-slate-200 dark:border-slate-700', `text-xs ${item.avatarBg}`)}
+                      <div class="min-w-0">
+                        <div class="flex flex-wrap items-center gap-1.5">
+                          <span class="inline-block px-2 py-0.5 rounded text-[10px] font-extrabold uppercase ${item.badgeTone}">${escapeHtml(item.badge)}</span>
+                          <span class="text-xs font-extrabold text-slate-950 dark:text-white break-words">${escapeHtml(item.name)}</span>
+                        </div>
+                        <p class="text-[11px] text-slate-500 dark:text-slate-400 break-words mt-0.5">${escapeHtml(item.sub)}</p>
+                        <p class="text-[11px] font-mono text-slate-700 dark:text-slate-300 break-words">Login: <strong>${escapeHtml(item.loginName || 'N/A')}</strong> / <strong class="text-indigo-600 dark:text-indigo-400">${escapeHtml(item.code || 'N/A')}</strong> · Bal: <strong>₦${item.balance.toLocaleString()}</strong></p>
+                      </div>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-1.5 shrink-0 self-start sm:self-center">
+                      <button type="button" data-sa-edit-kind="${escapeHtml(item.kind)}" data-sa-edit-id="${escapeHtml(item.targetId)}" class="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 hover:border-indigo-500 text-[11px] font-bold cursor-pointer">Edit</button>
+                      <button type="button" data-sa-del-kind="${escapeHtml(item.kind)}" data-sa-del-id="${escapeHtml(item.targetId)}" class="px-3 py-1.5 rounded-lg bg-red-600/10 text-red-600 dark:text-red-400 border border-red-500/30 hover:bg-red-600 hover:text-white text-[11px] font-bold cursor-pointer transition">Delete</button>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            `}
+          </div>
+        `;
+
+        if (deptAdmins.length === 0) {
+          containerEl.innerHTML = balancesOverviewHtml + `<p class="text-xs text-slate-500 dark:text-slate-400">Connecting department admin records...</p>` + createdAccountsHtml;
+        } else {
+          containerEl.innerHTML = balancesOverviewHtml + deptAdmins.map(acc => {
+            const roleTitle = roleDisplayNames[acc.role] || acc.role;
+            const badgeTone = acc.role === 'vendor_admin'
+              ? 'bg-orange-500/15 text-orange-600 dark:text-orange-400'
+              : acc.role === 'scout_admin'
+                ? 'bg-sky-500/15 text-sky-600 dark:text-sky-400'
+                : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400';
+            const prefix = acc.role === 'vendor_admin' ? 'VND' : acc.role === 'scout_admin' ? 'SCT' : 'PRJ';
+            return `
+              <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 space-y-3" data-sa-row="${escapeHtml(acc.id)}">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="min-w-0 flex-1">
+                    <span class="inline-block px-2 py-0.5 rounded text-[10px] font-extrabold uppercase ${badgeTone}">${escapeHtml(roleTitle)}</span>
+                    <h3 class="text-sm font-black text-slate-950 dark:text-white mt-1">${escapeHtml(acc.name)}</h3>
+                    <p class="text-[11px] text-slate-500 dark:text-slate-400 break-words">
+                      Login Name: <strong class="font-mono text-slate-900 dark:text-white">${escapeHtml(acc.loginName)}</strong>
+                      · Current Password:
+                      <span class="font-mono font-bold text-indigo-600 dark:text-indigo-400" data-sa-cur-code data-masked="1" data-raw="${escapeHtml(acc.code || '')}">••••••••</span>
+                      <button type="button" data-sa-toggle-cur class="ml-1 text-[10px] font-bold underline text-slate-600 dark:text-slate-300 cursor-pointer">Show</button>
+                    </p>
+                  </div>
+                  <button type="button" data-sa-open-dash="${escapeHtml(acc.id)}" class="px-3 py-1.5 rounded-lg bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:bg-orange-500 hover:text-white text-[11px] font-bold transition cursor-pointer shrink-0">
+                    Open Dashboard →
+                  </button>
+                </div>
+                <div class="flex flex-col sm:flex-row gap-2">
+                  <input type="text" data-sa-new-input placeholder="Enter new password for ${escapeHtml(roleTitle)}..." class="flex-1 px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-mono text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500">
+                  <div class="flex gap-2 shrink-0">
+                    <button type="button" data-sa-rand="${escapeHtml(prefix)}" class="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px] font-bold text-slate-700 dark:text-slate-200 hover:border-indigo-500 cursor-pointer">Random</button>
+                    <button type="button" data-sa-save="${escapeHtml(acc.id)}" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold cursor-pointer whitespace-nowrap">Update Password</button>
+                  </div>
+                </div>
+              </div>
+            `;
+          }).join('') + createdAccountsHtml;
+        }
+
+        containerEl.querySelectorAll('[data-sa-acc-filter]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            saAccountsFilter = btn.getAttribute('data-sa-acc-filter') || 'all';
+            renderSuperAdminSecurityList(containerEl);
+          });
+        });
+
+        containerEl.querySelectorAll('[data-sa-edit-kind]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            openAdminAccountEditModal(btn.getAttribute('data-sa-edit-kind'), btn.getAttribute('data-sa-edit-id'));
+          });
+        });
+
+        containerEl.querySelectorAll('[data-sa-del-kind]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            openAdminAccountDeleteModal(btn.getAttribute('data-sa-del-kind'), btn.getAttribute('data-sa-del-id'));
+          });
+        });
 
         containerEl.querySelectorAll('[data-sa-row]').forEach(row => {
           const curSpan = row.querySelector('[data-sa-cur-code]');
@@ -5684,8 +6486,12 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
                             <span class="block text-slate-800 dark:text-slate-200">${escapeHtml(v.loginName)}</span>
                             <span class="text-orange-500 font-bold">${escapeHtml(v.code)}</span>
                           </td>
-                          <td class="py-3 text-right whitespace-nowrap space-x-1">
-                            <button type="button" data-va-regen="${escapeHtml(v.id)}" class="px-2.5 py-1 rounded border border-slate-300 dark:border-slate-700 hover:border-orange-500 text-[11px] font-bold cursor-pointer">New Code</button>
+                          <td class="py-3 text-right whitespace-nowrap">
+                            <div class="inline-flex flex-wrap justify-end gap-1.5">
+                              <button type="button" data-va-edit="${escapeHtml(v.id)}" class="px-2.5 py-1 rounded border border-slate-300 dark:border-slate-700 hover:border-orange-500 text-[11px] font-bold cursor-pointer">Edit</button>
+                              <button type="button" data-va-regen="${escapeHtml(v.id)}" class="px-2.5 py-1 rounded border border-slate-300 dark:border-slate-700 hover:border-orange-500 text-[11px] font-bold cursor-pointer">New Code</button>
+                              <button type="button" data-va-delete="${escapeHtml(v.id)}" class="px-2.5 py-1 rounded bg-red-600/10 text-red-600 dark:text-red-400 border border-red-500/30 hover:bg-red-600 hover:text-white text-[11px] font-bold cursor-pointer transition">Delete</button>
+                            </div>
                           </td>
                         </tr>
                       `).join('')}
@@ -5899,6 +6705,16 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
               }
               renderDashboardByRole(user);
               showToast('Code Updated', `New login code for ${v.name}: ${v.code}`);
+            });
+          });
+          dashContent.querySelectorAll('[data-va-edit]').forEach(btn => {
+            btn.addEventListener('click', () => {
+              openAdminAccountEditModal('vendor', btn.getAttribute('data-va-edit'));
+            });
+          });
+          dashContent.querySelectorAll('[data-va-delete]').forEach(btn => {
+            btn.addEventListener('click', () => {
+              openAdminAccountDeleteModal('vendor', btn.getAttribute('data-va-delete'));
             });
           });
           dashContent.querySelectorAll('[data-va-order-act]').forEach(btn => {
@@ -6602,9 +7418,11 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
                           </div>
                         </div>
                         <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                          <button type="button" data-sct-edit="${escapeHtml(s.id)}" class="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 hover:border-sky-500 text-[11px] font-bold cursor-pointer shrink-0">Edit</button>
                           <button type="button" data-sct-toggle="${escapeHtml(s.id)}" class="px-2.5 py-1.5 rounded-lg border text-[11px] font-bold cursor-pointer shrink-0 ${s.active !== false ? 'border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300' : 'border-emerald-500 text-emerald-600'}">
                             ${s.active !== false ? 'Hide' : 'Publish'}
                           </button>
+                          <button type="button" data-sct-delete="${escapeHtml(s.id)}" class="px-2.5 py-1.5 rounded-lg bg-red-600/10 text-red-600 dark:text-red-400 border border-red-500/30 hover:bg-red-600 hover:text-white text-[11px] font-bold cursor-pointer shrink-0 transition">Delete</button>
                           <form class="sct-update-bal-form flex flex-wrap items-center gap-2 flex-1 sm:flex-initial" data-scout-id="${escapeHtml(s.id)}">
                             <input type="text" name="note" placeholder="Payout note (optional)" class="flex-1 min-w-[130px] sm:w-32 px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-[11px] text-slate-900 dark:text-white">
                             <input type="number" name="newBal" value="${Number(s.balance || 0)}" min="0" class="w-24 px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono font-bold text-slate-900 dark:text-white">
@@ -6836,6 +7654,16 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
               }
               renderDashboardByRole(user);
               showToast('Visibility Updated', `${s.name} is now ${s.active ? 'published on Scouts page' : 'hidden'}.`);
+            });
+          });
+          dashContent.querySelectorAll('[data-sct-edit]').forEach(btn => {
+            btn.addEventListener('click', () => {
+              openAdminAccountEditModal('scout', btn.getAttribute('data-sct-edit'));
+            });
+          });
+          dashContent.querySelectorAll('[data-sct-delete]').forEach(btn => {
+            btn.addEventListener('click', () => {
+              openAdminAccountDeleteModal('scout', btn.getAttribute('data-sct-delete'));
             });
           });
 
@@ -7263,9 +8091,13 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
                               ${acc ? `<p class="text-[11px] font-mono text-emerald-600 dark:text-emerald-400 font-bold break-words">Login: ${escapeHtml(acc.loginName)} / ${escapeHtml(acc.code)} · Wallet: ₦${Number(acc.balance || 0).toLocaleString()}</p>` : ''}
                             </div>
                           </div>
-                          <button type="button" data-pha-toggle="${escapeHtml(h.id)}" class="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer shrink-0 self-start sm:self-center ${h.active !== false ? 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200' : 'bg-emerald-600 text-white'}">
-                            ${h.active !== false ? 'Hide' : 'Publish'}
-                          </button>
+                          <div class="flex flex-wrap items-center gap-2 shrink-0 self-start sm:self-center">
+                            <button type="button" data-pha-edit="${escapeHtml(h.id)}" class="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 hover:border-emerald-500 text-xs font-bold cursor-pointer">Edit</button>
+                            <button type="button" data-pha-toggle="${escapeHtml(h.id)}" class="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${h.active !== false ? 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200' : 'bg-emerald-600 text-white'}">
+                              ${h.active !== false ? 'Hide' : 'Publish'}
+                            </button>
+                            <button type="button" data-pha-delete="${escapeHtml(h.id)}" class="px-3 py-1.5 rounded-lg bg-red-600/10 text-red-600 dark:text-red-400 border border-red-500/30 hover:bg-red-600 hover:text-white text-xs font-bold cursor-pointer transition">Delete</button>
+                          </div>
                         </div>
                       `;
                     }).join('')}
@@ -7429,6 +8261,16 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
               }
               renderDashboardByRole(user);
               showToast('Helper Updated', `${h.name} visibility updated.`);
+            });
+          });
+          dashContent.querySelectorAll('[data-pha-edit]').forEach(btn => {
+            btn.addEventListener('click', () => {
+              openAdminAccountEditModal('project_helper', btn.getAttribute('data-pha-edit'));
+            });
+          });
+          dashContent.querySelectorAll('[data-pha-delete]').forEach(btn => {
+            btn.addEventListener('click', () => {
+              openAdminAccountDeleteModal('project_helper', btn.getAttribute('data-pha-delete'));
             });
           });
           return;

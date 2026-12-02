@@ -703,7 +703,10 @@ service cloud.firestore {
           (isAdmin() && !(existing().role in ['vendor_admin', 'scout_admin', 'project_helper_admin']) && existing().role != 'super_admin') ||
           (existing().ownerUid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['avatar', 'name', 'location', 'university', 'updatedAt']))
         );
-      allow delete: if isSuperAdmin() && isValidId(accountId);
+      allow delete: if isValidId(accountId) && (
+        isSuperAdmin() ||
+        (isAdmin() && !(existing().role in ['vendor_admin', 'scout_admin', 'project_helper_admin']) && existing().role != 'super_admin')
+      );
     }
 
     // Partner Auth Credential Lookup (Zero List Enumeration)

@@ -2401,6 +2401,513 @@ class UniNestFirebaseEngine {
       handleFirestoreError(err, OperationType.UPDATE, `partner_accounts/${aid}`);
     }
   }
+
+  public async updateVendorAccount(oldAcc: any, nextAcc: any): Promise<void> {
+    if (!auth.currentUser) return;
+    const vid = sanitizeId(nextAcc?.id || oldAcc?.id);
+    const name = clampMinStr(nextAcc?.name, 2, 120, 'Vendor');
+    const university = clampMinStr(nextAcc?.university || nextAcc?.location, 2, 120, 'Campus');
+    const location = clampMinStr(nextAcc?.location, 2, 160, 'Campus');
+    const shopTagline = clampStr(nextAcc?.shopTagline || `Verified shop serving ${university}.`, 300);
+    const avatar = clampStr(sanitizeMediaUrl(nextAcc?.avatar), 250000);
+    const balance = nonNegNum(nextAcc?.balance, 0);
+    const loginName = clampMinStr(String(nextAcc?.loginName || '').trim().toLowerCase(), 2, 60, 'vendor');
+    const code = clampMinStr(String(nextAcc?.code || '').trim(), 4, 60, 'VND-0000');
+
+    try {
+      const vRef = doc(db, 'vendors', vid);
+      const accRef = doc(db, 'partner_accounts', vid);
+      const [vSnap, accSnap] = await Promise.all([getDoc(vRef), getDoc(accRef)]);
+
+      const newHash = await sha256Hex(`${loginName}:${code}`);
+      const oldHashes = new Set<string>();
+      const addOldCandidate = async (lRaw: unknown, cRaw: unknown) => {
+        const l = String(lRaw || '').trim().toLowerCase();
+        const c = String(cRaw || '').trim();
+        if (!l || !c) return;
+        const h = await sha256Hex(`${l}:${c}`);
+        if (h !== newHash) oldHashes.add(h);
+      };
+      await addOldCandidate(oldAcc?.loginName, oldAcc?.code);
+      if (accSnap.exists()) {
+        await addOldCandidate(accSnap.data().loginName, accSnap.data().code);
+      }
+
+      const batch = writeBatch(db);
+      if (vSnap.exists()) {
+        batch.update(vRef, {
+          name,
+          university,
+          location,
+          shopTagline,
+          avatar,
+          isFeatured: Boolean(nextAcc?.isFeatured),
+          featuredPlan: clampStr(nextAcc?.featuredPlan || '', 80),
+          featuredUntil: clampStr(nextAcc?.featuredUntil || '', 60),
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        batch.set(vRef, {
+          id: vid,
+          ownerUid: clampStr(nextAcc?.ownerUid || '', 128),
+          name,
+          university,
+          location,
+          shopTagline,
+          avatar,
+          isFeatured: Boolean(nextAcc?.isFeatured),
+          featuredPlan: clampStr(nextAcc?.featuredPlan || '', 80),
+          featuredUntil: clampStr(nextAcc?.featuredUntil || '', 60),
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+
+      if (accSnap.exists()) {
+        batch.update(accRef, {
+          name,
+          loginName,
+          code,
+          location,
+          university,
+          avatar,
+          balance,
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        batch.set(accRef, {
+          id: vid,
+          ownerUid: clampStr(nextAcc?.ownerUid || '', 128),
+          role: 'vendor',
+          name,
+          loginName,
+          code,
+          location,
+          university,
+          helperId: '',
+          avatar,
+          balance,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+
+      for (const delHash of oldHashes) {
+        batch.delete(doc(db, 'partner_auth', delHash));
+      }
+      batch.set(doc(db, 'partner_auth', newHash), {
+        id: newHash,
+        accountId: vid,
+        role: 'vendor',
+        name,
+        location,
+        university,
+        helperId: '',
+        updatedAt: serverTimestamp(),
+      });
+
+      await batch.commit();
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, `vendors/${vid}`);
+    }
+  }
+
+  public async deleteVendorAccount(acc: any): Promise<void> {
+    if (!auth.currentUser) return;
+    const vid = sanitizeId(acc?.id);
+    try {
+      const accRef = doc(db, 'partner_accounts', vid);
+      const [accSnap, prodsSnap] = await Promise.all([
+        getDoc(accRef).catch(() => null),
+        getDocs(query(collection(db, 'products'), where('vendorId', '==', vid))),
+      ]);
+
+      const oldHashes = new Set<string>();
+      const addCandidate = async (lRaw: unknown, cRaw: unknown) => {
+        const l = String(lRaw || '').trim().toLowerCase();
+        const c = String(cRaw || '').trim();
+        if (!l || !c) return;
+        oldHashes.add(await sha256Hex(`${l}:${c}`));
+      };
+      await addCandidate(acc?.loginName, acc?.code);
+      if (accSnap && accSnap.exists()) {
+        await addCandidate(accSnap.data().loginName, accSnap.data().code);
+      }
+
+      const ops: Array<(b: ReturnType<typeof writeBatch>) => void> = [];
+      prodsSnap.docs.forEach((pd) => {
+        ops.push((b) => b.delete(pd.ref));
+      });
+      ops.push((b) => b.delete(doc(db, 'vendors', vid)));
+      ops.push((b) => b.delete(accRef));
+      oldHashes.forEach((h) => {
+        ops.push((b) => b.delete(doc(db, 'partner_auth', h)));
+      });
+
+      for (let i = 0; i < ops.length; i += 350) {
+        const batch = writeBatch(db);
+        ops.slice(i, i + 350).forEach((fn) => fn(batch));
+        await batch.commit();
+      }
+    } catch (err) {
+      handleFirestoreError(err, OperationType.DELETE, `vendors/${vid}`);
+    }
+  }
+
+  public async updateCampusScoutAccount(oldScout: any, nextScout: any): Promise<void> {
+    if (!auth.currentUser) return;
+    const sid = sanitizeId(nextScout?.id || oldScout?.id);
+    const name = clampMinStr(nextScout?.name, 2, 120, 'Campus Scout');
+    const location = clampMinStr(nextScout?.location, 2, 120, 'Campus');
+    const specialty = clampMinStr(nextScout?.specialty, 2, 200, 'Clearance & Campus Support');
+    const bio = clampStr(nextScout?.bio, 600);
+    const photo = clampStr(sanitizeMediaUrl(nextScout?.avatar), 250000);
+    const baseFee = posNum(nextScout?.baseFee, 3000);
+    const unlockFee = posNum(nextScout?.unlockFee, Math.round(baseFee * 1.10));
+    const balance = nonNegNum(nextScout?.balance, 0);
+    const active = nextScout?.active !== false;
+    const loginName = clampMinStr(String(nextScout?.loginName || '').trim().toLowerCase(), 2, 60, 'scout');
+    const code = clampMinStr(String(nextScout?.code || '').trim(), 4, 60, 'SCT-0000');
+
+    const rawPhone = String(nextScout?.phone || '').trim();
+    const hasRealPhone = Boolean(rawPhone && !rawPhone.includes('•••') && !rawPhone.includes('***') && rawPhone.length >= 6);
+    const cleanPhone = hasRealPhone ? clampMinStr(rawPhone, 6, 40, '+234 903 984 7154') : '';
+    const cleanMasked = cleanPhone
+      ? clampMinStr(cleanPhone.length >= 8 ? `${cleanPhone.slice(0, 8)} ••• ••${cleanPhone.slice(-2)}` : '+234 *** ****', 4, 40, '+234 *** ****')
+      : '';
+
+    try {
+      const sRef = doc(db, 'scouts', sid);
+      const privRef = doc(db, 'scouts', sid, 'private', 'contact');
+      const accRef = doc(db, 'partner_accounts', sid);
+      const [sSnap, accSnap] = await Promise.all([getDoc(sRef), getDoc(accRef)]);
+
+      const newHash = await sha256Hex(`${loginName}:${code}`);
+      const oldHashes = new Set<string>();
+      const addOldCandidate = async (lRaw: unknown, cRaw: unknown) => {
+        const l = String(lRaw || '').trim().toLowerCase();
+        const c = String(cRaw || '').trim();
+        if (!l || !c) return;
+        const h = await sha256Hex(`${l}:${c}`);
+        if (h !== newHash) oldHashes.add(h);
+      };
+      await addOldCandidate(oldScout?.loginName, oldScout?.code);
+      if (accSnap.exists()) {
+        await addOldCandidate(accSnap.data().loginName, accSnap.data().code);
+      }
+
+      const batch = writeBatch(db);
+      const existingMasked = sSnap.exists() ? clampMinStr(sSnap.data().maskedPhone, 4, 40, '+234 *** ****') : '+234 *** ****';
+      const maskedPhone = cleanMasked || existingMasked;
+
+      if (sSnap.exists()) {
+        batch.update(sRef, {
+          name,
+          location,
+          specialty,
+          photo,
+          bio,
+          maskedPhone,
+          baseFee,
+          unlockFee,
+          active,
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        batch.set(sRef, {
+          id: sid,
+          ownerUid: clampStr(nextScout?.ownerUid || '', 128),
+          name,
+          location,
+          specialty,
+          photo,
+          bio,
+          maskedPhone,
+          baseFee,
+          unlockFee,
+          jobsCompleted: nonNegNum(nextScout?.jobsCompleted, 0),
+          active,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+
+      if (hasRealPhone || !sSnap.exists()) {
+        const privPhone = cleanPhone || '+234 903 984 7154';
+        const digits = String(nextScout?.whatsapp || privPhone).replace(/\D/g, '');
+        const wa = clampMinStr(digits, 6, 30, '2349039847154');
+        batch.set(privRef, {
+          id: 'contact',
+          phone: privPhone,
+          whatsapp: wa,
+          updatedAt: serverTimestamp(),
+        });
+      }
+
+      if (accSnap.exists()) {
+        batch.update(accRef, {
+          name,
+          loginName,
+          code,
+          location,
+          university: location,
+          avatar: photo,
+          balance,
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        batch.set(accRef, {
+          id: sid,
+          ownerUid: clampStr(nextScout?.ownerUid || '', 128),
+          role: 'scout',
+          name,
+          loginName,
+          code,
+          location,
+          university: location,
+          helperId: '',
+          avatar: photo,
+          balance,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+
+      for (const delHash of oldHashes) {
+        batch.delete(doc(db, 'partner_auth', delHash));
+      }
+      batch.set(doc(db, 'partner_auth', newHash), {
+        id: newHash,
+        accountId: sid,
+        role: 'scout',
+        name,
+        location,
+        university: location,
+        helperId: '',
+        updatedAt: serverTimestamp(),
+      });
+
+      await batch.commit();
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, `scouts/${sid}`);
+    }
+  }
+
+  public async deleteCampusScoutAccount(scout: any): Promise<void> {
+    if (!auth.currentUser) return;
+    const sid = sanitizeId(scout?.id);
+    try {
+      const accRef = doc(db, 'partner_accounts', sid);
+      const accSnap = await getDoc(accRef).catch(() => null);
+
+      const oldHashes = new Set<string>();
+      const addCandidate = async (lRaw: unknown, cRaw: unknown) => {
+        const l = String(lRaw || '').trim().toLowerCase();
+        const c = String(cRaw || '').trim();
+        if (!l || !c) return;
+        oldHashes.add(await sha256Hex(`${l}:${c}`));
+      };
+      await addCandidate(scout?.loginName, scout?.code);
+      if (accSnap && accSnap.exists()) {
+        await addCandidate(accSnap.data().loginName, accSnap.data().code);
+      }
+
+      const batch = writeBatch(db);
+      batch.delete(doc(db, 'scouts', sid, 'private', 'contact'));
+      batch.delete(doc(db, 'scouts', sid));
+      batch.delete(accRef);
+      oldHashes.forEach((h) => batch.delete(doc(db, 'partner_auth', h)));
+      await batch.commit();
+    } catch (err) {
+      handleFirestoreError(err, OperationType.DELETE, `scouts/${sid}`);
+    }
+  }
+
+  public async updateProjectHelperAccount(oldHelper: any, oldAcc: any, nextHelper: any, nextAcc: any): Promise<void> {
+    if (!auth.currentUser) return;
+    const hid = sanitizeId(nextHelper?.id || oldHelper?.id);
+    const accId = sanitizeId(nextAcc?.id || oldAcc?.id || `ph-${hid}`);
+    const name = clampMinStr(nextHelper?.name, 2, 120, 'Helper');
+    const campus = clampMinStr(nextHelper?.campus, 2, 120, 'Campus');
+    const specialty = clampMinStr(nextHelper?.specialty, 2, 200, 'Academic Support');
+    const bio = clampStr(nextHelper?.bio, 600);
+    const photo = clampStr(sanitizeMediaUrl(nextHelper?.photo), 250000);
+    const baseFee = posNum(nextHelper?.baseFee, 5000);
+    const unlockFee = posNum(nextHelper?.unlockFee, Math.round(baseFee * 1.10));
+    const active = nextHelper?.active !== false;
+
+    const balance = nonNegNum(nextAcc?.balance, 0);
+    const loginName = clampMinStr(String(nextAcc?.loginName || '').trim().toLowerCase(), 2, 60, 'helper');
+    const code = clampMinStr(String(nextAcc?.code || '').trim(), 4, 60, 'PRJ-0000');
+
+    const rawPhone = String(nextHelper?.phone || '').trim();
+    const hasRealPhone = Boolean(rawPhone && !rawPhone.includes('•••') && !rawPhone.includes('***') && rawPhone.length >= 6);
+    const rawEmail = String(nextHelper?.email || '').trim();
+    const hasRealEmail = Boolean(rawEmail && !rawEmail.toLowerCase().includes('unlocks after') && rawEmail.includes('@') && rawEmail.length >= 3);
+
+    try {
+      const hRef = doc(db, 'project_helpers', hid);
+      const privRef = doc(db, 'project_helpers', hid, 'private', 'contact');
+      const accRef = doc(db, 'partner_accounts', accId);
+      const [hSnap, privSnap, accSnap] = await Promise.all([
+        getDoc(hRef),
+        getDoc(privRef).catch(() => null),
+        getDoc(accRef),
+      ]);
+
+      const newHash = await sha256Hex(`${loginName}:${code}`);
+      const oldHashes = new Set<string>();
+      const addOldCandidate = async (lRaw: unknown, cRaw: unknown) => {
+        const l = String(lRaw || '').trim().toLowerCase();
+        const c = String(cRaw || '').trim();
+        if (!l || !c) return;
+        const h = await sha256Hex(`${l}:${c}`);
+        if (h !== newHash) oldHashes.add(h);
+      };
+      await addOldCandidate(oldAcc?.loginName, oldAcc?.code);
+      if (accSnap.exists()) {
+        await addOldCandidate(accSnap.data().loginName, accSnap.data().code);
+      }
+
+      const existingPriv = privSnap && privSnap.exists() ? privSnap.data() : null;
+      const cleanPhone = hasRealPhone
+        ? clampMinStr(rawPhone, 6, 40, '+234 903 984 7154')
+        : clampMinStr(existingPriv?.phone, 6, 40, '+234 903 984 7154');
+      const cleanEmail = hasRealEmail
+        ? clampMinStr(rawEmail, 3, 150, 'academicdesk@uninestnigeria.com')
+        : clampMinStr(existingPriv?.email, 3, 150, 'academicdesk@uninestnigeria.com');
+      const cleanMasked = hasRealPhone
+        ? clampMinStr(cleanPhone.length >= 8 ? `${cleanPhone.slice(0, 8)} ••• ••${cleanPhone.slice(-2)}` : '+234 *** ****', 4, 40, '+234 *** ****')
+        : clampMinStr(hSnap.exists() ? hSnap.data().maskedPhone : (cleanPhone.length >= 8 ? `${cleanPhone.slice(0, 8)} ••• ••${cleanPhone.slice(-2)}` : '+234 *** ****'), 4, 40, '+234 *** ****');
+
+      const batch = writeBatch(db);
+      if (hSnap.exists()) {
+        batch.update(hRef, {
+          name,
+          specialty,
+          campus,
+          photo,
+          bio,
+          maskedPhone: cleanMasked,
+          baseFee,
+          unlockFee,
+          active,
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        batch.set(hRef, {
+          id: hid,
+          ownerUid: clampStr(nextAcc?.ownerUid || '', 128),
+          name,
+          specialty,
+          campus,
+          photo,
+          bio,
+          maskedPhone: cleanMasked,
+          baseFee,
+          unlockFee,
+          active,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+
+      if (hasRealPhone || hasRealEmail || !existingPriv) {
+        const digits = String(nextHelper?.whatsapp || cleanPhone).replace(/\D/g, '');
+        const wa = clampMinStr(digits, 6, 30, '2349039847154');
+        batch.set(privRef, {
+          id: 'contact',
+          phone: cleanPhone,
+          whatsapp: wa,
+          email: cleanEmail,
+          updatedAt: serverTimestamp(),
+        });
+      }
+
+      if (accSnap.exists()) {
+        batch.update(accRef, {
+          name,
+          loginName,
+          code,
+          location: campus,
+          university: '',
+          helperId: hid,
+          avatar: photo,
+          balance,
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        batch.set(accRef, {
+          id: accId,
+          ownerUid: clampStr(nextAcc?.ownerUid || '', 128),
+          role: 'project_helper',
+          name,
+          loginName,
+          code,
+          location: campus,
+          university: '',
+          helperId: hid,
+          avatar: photo,
+          balance,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+
+      for (const delHash of oldHashes) {
+        batch.delete(doc(db, 'partner_auth', delHash));
+      }
+      batch.set(doc(db, 'partner_auth', newHash), {
+        id: newHash,
+        accountId: accId,
+        role: 'project_helper',
+        name,
+        location: campus,
+        university: '',
+        helperId: hid,
+        updatedAt: serverTimestamp(),
+      });
+
+      await batch.commit();
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, `project_helpers/${hid}`);
+    }
+  }
+
+  public async deleteProjectHelperAccount(helper: any, acc?: any): Promise<void> {
+    if (!auth.currentUser) return;
+    const hid = sanitizeId(helper?.id);
+    const accId = acc?.id ? sanitizeId(acc.id) : '';
+    try {
+      const accRef = accId ? doc(db, 'partner_accounts', accId) : null;
+      const accSnap = accRef ? await getDoc(accRef).catch(() => null) : null;
+
+      const oldHashes = new Set<string>();
+      const addCandidate = async (lRaw: unknown, cRaw: unknown) => {
+        const l = String(lRaw || '').trim().toLowerCase();
+        const c = String(cRaw || '').trim();
+        if (!l || !c) return;
+        oldHashes.add(await sha256Hex(`${l}:${c}`));
+      };
+      if (acc) {
+        await addCandidate(acc.loginName, acc.code);
+      }
+      if (accSnap && accSnap.exists()) {
+        await addCandidate(accSnap.data().loginName, accSnap.data().code);
+      }
+
+      const batch = writeBatch(db);
+      batch.delete(doc(db, 'project_helpers', hid, 'private', 'contact'));
+      batch.delete(doc(db, 'project_helpers', hid));
+      if (accRef) {
+        batch.delete(accRef);
+      }
+      oldHashes.forEach((h) => batch.delete(doc(db, 'partner_auth', h)));
+      await batch.commit();
+    } catch (err) {
+      handleFirestoreError(err, OperationType.DELETE, `project_helpers/${hid}`);
+    }
+  }
 }
 
 export const uniNestFirebase = new UniNestFirebaseEngine();
