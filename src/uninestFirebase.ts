@@ -141,6 +141,8 @@ export interface UniNestCloudSnapshot {
   vendorAdminBalance: number;
   scoutAdminBalance: number;
   helperAdminBalance: number;
+  earningsResetChecked: boolean;
+  earningsResetReady: boolean;
 }
 
 class UniNestFirebaseEngine {
@@ -175,6 +177,8 @@ class UniNestFirebaseEngine {
     vendorAdminBalance: 0,
     scoutAdminBalance: 0,
     helperAdminBalance: 0,
+    earningsResetChecked: false,
+    earningsResetReady: false,
   };
 
   private emit() {
@@ -216,6 +220,8 @@ class UniNestFirebaseEngine {
         this.snapshot.scoutBookings = [];
         this.snapshot.partnerAccounts = [];
         this.snapshot.serviceSubmissions = [];
+        this.snapshot.earningsResetChecked = false;
+        this.snapshot.earningsResetReady = false;
         this.snapshot.authReady = true;
         this.emit();
         return;
@@ -385,6 +391,22 @@ class UniNestFirebaseEngine {
           }
         },
         (err) => handleFirestoreError(err, OperationType.GET, 'platform_stats/summary')
+      )
+    );
+
+    // One-time cloud earnings clean marker
+    this.authUnsubs.push(
+      onSnapshot(
+        doc(db, 'platform_stats', 'earnings_reset_20261203'),
+        (snap) => {
+          this.snapshot.earningsResetChecked = true;
+          this.snapshot.earningsResetReady = snap.exists();
+          this.emit();
+        },
+        () => {
+          this.snapshot.earningsResetChecked = true;
+          this.emit();
+        }
       )
     );
 
@@ -681,7 +703,7 @@ class UniNestFirebaseEngine {
   // Full Super Admin Sync (Commits parents before children in safe chunked batches, respecting firestore.rules)
   public async syncAllToFirebase(
     siteState: any,
-    options: { forceUpdate?: boolean } = {}
+    options: { forceUpdate?: boolean; overwriteZeroBalances?: boolean } = {}
   ): Promise<{
     synced: boolean;
     counts: { vendors: number; products: number; scouts: number; helpers: number; accounts: number; extras: number };
@@ -691,6 +713,7 @@ class UniNestFirebaseEngine {
     }
 
     const forceUpdate = Boolean(options.forceUpdate);
+    const overwriteZeroBalances = Boolean(options.overwriteZeroBalances);
     type BatchOp = (batch: ReturnType<typeof writeBatch>) => void;
     const commitChunked = async (ops: BatchOp[]) => {
       for (let i = 0; i < ops.length; i += 350) {
@@ -762,9 +785,10 @@ class UniNestFirebaseEngine {
         const curStats = statsSnap.data() || {};
         parentOps.push((batch) => {
           batch.update(doc(db, 'platform_stats', 'summary'), {
-            vendorAdminBalance: Math.max(nonNegNum(curStats.vendorAdminBalance, 0), localVendorBal),
-            scoutAdminBalance: Math.max(nonNegNum(curStats.scoutAdminBalance, 0), localScoutBal),
-            helperAdminBalance: Math.max(nonNegNum(curStats.helperAdminBalance, 0), localHelperBal),
+            vendorAdminBalance: overwriteZeroBalances ? localVendorBal : Math.max(nonNegNum(curStats.vendorAdminBalance, 0), localVendorBal),
+            scoutAdminBalance: overwriteZeroBalances ? localScoutBal : Math.max(nonNegNum(curStats.scoutAdminBalance, 0), localScoutBal),
+            helperAdminBalance: overwriteZeroBalances ? localHelperBal : Math.max(nonNegNum(curStats.helperAdminBalance, 0), localHelperBal),
+            ...(overwriteZeroBalances ? { totalConfirmedOrders: 0 } : {}),
             updatedAt: serverTimestamp(),
           });
         });
@@ -1297,6 +1321,185 @@ class UniNestFirebaseEngine {
     } catch (err) {
       this.seededThisSession = false;
       handleFirestoreError(err, OperationType.WRITE, `sync_all_to_firebase:${stage}`);
+    }
+  }
+
+  public async checkEarningsResetDone(): Promise<boolean> {
+    if (!auth.currentUser) return false;
+    try {
+      const snap = await getDoc(doc(db, 'platform_stats', 'earnings_reset_20261203'));
+      this.snapshot.earningsResetChecked = true;
+      this.snapshot.earningsResetReady = snap.exists();
+      this.emit();
+      return snap.exists();
+    } catch {
+      return this.snapshot.earningsResetReady;
+    }
+  }
+
+  public async cleanAllEarningsToZero(): Promise<{
+    clearedDocs: number;
+    clearedAccounts: number;
+    clearedScouts: number;
+  }> {
+    if (!auth.currentUser || !this.snapshot.user?.isAdmin) {
+      throw new Error('Super Admin Firebase verification is required to clean cloud earnings to zero.');
+    }
+
+    type BatchOp = (batch: ReturnType<typeof writeBatch>) => void;
+    const commitChunked = async (ops: BatchOp[]) => {
+      for (let i = 0; i < ops.length; i += 350) {
+        const batch = writeBatch(db);
+        ops.slice(i, i + 350).forEach((fn) => fn(batch));
+        await batch.commit();
+      }
+    };
+
+    try {
+      const [
+        statsSnap,
+        resetMarkerSnap,
+        accountsSnap,
+        scoutsSnap,
+        ordersSnap,
+        withdrawalsSnap,
+        featuredSnap,
+        helperUnlocksSnap,
+        scoutUnlocksSnap,
+        scoutBookingsSnap,
+      ] = await Promise.all([
+        getDoc(doc(db, 'platform_stats', 'summary')),
+        getDoc(doc(db, 'platform_stats', 'earnings_reset_20261203')),
+        getDocs(collection(db, 'partner_accounts')),
+        getDocs(collection(db, 'scouts')),
+        getDocs(collection(db, 'orders')),
+        getDocs(collection(db, 'withdrawals')),
+        getDocs(collection(db, 'featured_requests')),
+        getDocs(collection(db, 'helper_unlocks')),
+        getDocs(collection(db, 'scout_unlocks')),
+        getDocs(collection(db, 'scout_bookings')),
+      ]);
+
+      const ledgerSnaps = await Promise.all(
+        scoutsSnap.docs.map(async (sDoc) => ({
+          scoutId: sDoc.id,
+          snap: await getDocs(collection(db, 'scouts', sDoc.id, 'ledger')),
+        }))
+      );
+
+      const ops: BatchOp[] = [];
+      let clearedDocs = 0;
+      let clearedAccounts = 0;
+      let clearedScouts = 0;
+
+      if (statsSnap.exists()) {
+        ops.push((b) =>
+          b.update(doc(db, 'platform_stats', 'summary'), {
+            vendorAdminBalance: 0,
+            scoutAdminBalance: 0,
+            helperAdminBalance: 0,
+            totalConfirmedOrders: 0,
+            updatedAt: serverTimestamp(),
+          })
+        );
+      } else {
+        ops.push((b) =>
+          b.set(doc(db, 'platform_stats', 'summary'), {
+            id: 'summary',
+            vendorAdminBalance: 0,
+            scoutAdminBalance: 0,
+            helperAdminBalance: 0,
+            totalConfirmedOrders: 0,
+            updatedAt: serverTimestamp(),
+          })
+        );
+      }
+
+      if (resetMarkerSnap.exists()) {
+        ops.push((b) =>
+          b.update(doc(db, 'platform_stats', 'earnings_reset_20261203'), {
+            vendorAdminBalance: 0,
+            scoutAdminBalance: 0,
+            helperAdminBalance: 0,
+            totalConfirmedOrders: 0,
+            updatedAt: serverTimestamp(),
+          })
+        );
+      } else {
+        ops.push((b) =>
+          b.set(doc(db, 'platform_stats', 'earnings_reset_20261203'), {
+            id: 'earnings_reset_20261203',
+            vendorAdminBalance: 0,
+            scoutAdminBalance: 0,
+            helperAdminBalance: 0,
+            totalConfirmedOrders: 0,
+            updatedAt: serverTimestamp(),
+          })
+        );
+      }
+
+      accountsSnap.docs.forEach((accDoc) => {
+        clearedAccounts += 1;
+        ops.push((b) =>
+          b.update(accDoc.ref, {
+            balance: 0,
+            updatedAt: serverTimestamp(),
+          })
+        );
+      });
+
+      scoutsSnap.docs.forEach((sDoc) => {
+        clearedScouts += 1;
+        ops.push((b) =>
+          b.update(sDoc.ref, {
+            jobsCompleted: 0,
+            updatedAt: serverTimestamp(),
+          })
+        );
+      });
+
+      const deleteDocs = (docsList: typeof ordersSnap.docs) => {
+        docsList.forEach((d) => {
+          clearedDocs += 1;
+          ops.push((b) => b.delete(d.ref));
+        });
+      };
+
+      deleteDocs(ordersSnap.docs);
+      deleteDocs(withdrawalsSnap.docs);
+      deleteDocs(featuredSnap.docs);
+      deleteDocs(helperUnlocksSnap.docs);
+      deleteDocs(scoutUnlocksSnap.docs);
+      deleteDocs(scoutBookingsSnap.docs);
+      ledgerSnaps.forEach(({ snap }) => deleteDocs(snap.docs));
+
+      await commitChunked(ops);
+
+      this.snapshot.vendorAdminBalance = 0;
+      this.snapshot.scoutAdminBalance = 0;
+      this.snapshot.helperAdminBalance = 0;
+      this.snapshot.orders = [];
+      this.snapshot.withdrawals = [];
+      this.snapshot.featuredRequests = [];
+      this.snapshot.helperUnlocks = [];
+      this.snapshot.scoutUnlocks = [];
+      this.snapshot.scoutBookings = [];
+      this.snapshot.scoutLedgers = {};
+      this.snapshot.partnerAccounts = (this.snapshot.partnerAccounts || []).map((pa) => ({
+        ...pa,
+        balance: 0,
+      }));
+      this.snapshot.scouts = (this.snapshot.scouts || []).map((s) => ({
+        ...s,
+        jobsCompleted: 0,
+      }));
+      this.snapshot.earningsResetChecked = true;
+      this.snapshot.earningsResetReady = true;
+      this.emit();
+
+      return { clearedDocs, clearedAccounts, clearedScouts };
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, 'clean_all_earnings_to_zero');
     }
   }
 

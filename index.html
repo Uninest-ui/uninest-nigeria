@@ -3157,11 +3157,45 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
               if (!Array.isArray(parsed.orders)) parsed.orders = [];
               if (!Array.isArray(parsed.serviceSubmissions)) parsed.serviceSubmissions = [];
               if (!Array.isArray(parsed.cart)) parsed.cart = [];
+              if (localStorage.getItem('uninest_earnings_cleaned_20261203') !== '1') {
+                applyZeroEarningsToStateObj(parsed);
+                try {
+                  localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+                  localStorage.setItem('uninest_earnings_cleaned_20261203', '1');
+                } catch (_) {}
+              }
               return parsed;
             }
           }
         } catch (_) {}
+        try { localStorage.setItem('uninest_earnings_cleaned_20261203', '1'); } catch (_) {}
         return defaults;
+      }
+
+      function applyZeroEarningsToStateObj(targetState) {
+        if (!targetState || typeof targetState !== 'object') return;
+        targetState.vendorAdminBalance = 0;
+        targetState.scoutAdminBalance = 0;
+        targetState.helperAdminBalance = 0;
+        if (Array.isArray(targetState.accounts)) {
+          targetState.accounts = targetState.accounts.map(acc => {
+            if (!acc || typeof acc !== 'object') return acc;
+            const cleaned = { ...acc, balance: 0 };
+            if (cleaned.role === 'scout') {
+              cleaned.jobsCompleted = 0;
+              cleaned.history = [];
+            }
+            return cleaned;
+          });
+        }
+        targetState.orders = [];
+        targetState.withdrawals = [];
+        targetState.featuredPayments = [];
+        targetState.helperPayments = [];
+        targetState.unlockedHelperIds = [];
+        targetState.scoutPayments = [];
+        targetState.unlockedScoutIds = [];
+        targetState.scoutRequests = [];
       }
 
       let state = loadState();
@@ -3172,11 +3206,53 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
       let latestCloudSnap = null;
       let activeViewTimerRender = false;
       let saSyncInFlight = false;
+      let saCleanInFlight = false;
+      let saCleanConfirmPending = false;
+      let saAutoCleanAttempted = false;
       let saLastSyncSummary = '';
 
       function isSuperAdminWebsiteSession() {
         const sess = typeof getSessionAccount === 'function' ? getSessionAccount() : null;
         return Boolean(sess && sess.role === 'super_admin');
+      }
+
+      async function runSuperAdminCleanEarnings(isAuto = false) {
+        const fb = window.UniNestFirebase;
+        applyZeroEarningsToStateObj(state);
+        saveState();
+        try { localStorage.setItem('uninest_earnings_cleaned_20261203', '1'); } catch (_) {}
+
+        const fbUser = latestCloudSnap?.user || fb?.snapshot?.user || null;
+        if (!fb || !fbUser || !fbUser.isAdmin || typeof fb.cleanAllEarningsToZero !== 'function') {
+          saCleanConfirmPending = false;
+          if (!isAuto) {
+            showToast('Local Earnings Cleaned', 'Local balances set to ₦0. Connect Super Admin Firebase under Firebase Sync to also zero cloud records.');
+          }
+          if (typeof renderSuperAdminPanels === 'function') renderSuperAdminPanels(latestCloudSnap);
+          if (currentView === 'partners') renderPartnersView();
+          return null;
+        }
+        if (saCleanInFlight) return null;
+        saCleanInFlight = true;
+        saCleanConfirmPending = false;
+        updateCloudUiBadges(latestCloudSnap);
+        try {
+          const res = await fb.cleanAllEarningsToZero();
+          saLastSyncSummary = `All earnings cleaned to ₦0 (${res.clearedAccounts} accounts, ${res.clearedDocs} records cleared).`;
+          if (!isAuto || res.clearedDocs > 0 || res.clearedAccounts > 0) {
+            showToast('All Earnings Cleaned to ₦0', saLastSyncSummary);
+          }
+          if (currentView === 'partners') renderPartnersView();
+          return res;
+        } catch (err) {
+          if (!isAuto) {
+            showToast('Clean Earnings Error', (err && err.message) || 'Could not clean all cloud earnings to zero.');
+          }
+          return null;
+        } finally {
+          saCleanInFlight = false;
+          updateCloudUiBadges(latestCloudSnap);
+        }
       }
 
       async function runSuperAdminFirebaseSync(forceUpdate = true) {
@@ -3221,6 +3297,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
         const saGoogleStatus = document.getElementById('sa-dash-google-status');
         const saGoogleBtn = document.getElementById('sa-dash-google-btn');
         const saSyncBtn = document.getElementById('sa-sync-all-btn');
+        const saSyncCleanBtn = document.getElementById('sa-sync-clean-earnings-btn');
         const saSyncStatus = document.getElementById('sa-sync-all-status');
         const fbUser = snap && snap.user;
         const authReady = Boolean(snap && snap.authReady);
@@ -3250,8 +3327,12 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
           saGoogleBtn.textContent = dashAuthInFlight ? 'Connecting...' : 'Connect Firebase';
         }
         if (saSyncBtn) {
-          saSyncBtn.disabled = saSyncInFlight || !isSuperAdminSession || !isGoogleSuperAdmin;
+          saSyncBtn.disabled = saSyncInFlight || saCleanInFlight || !isSuperAdminSession || !isGoogleSuperAdmin;
           saSyncBtn.textContent = saSyncInFlight ? 'Syncing Everything...' : 'Sync Everything to Firebase';
+        }
+        if (saSyncCleanBtn) {
+          saSyncCleanBtn.disabled = saCleanInFlight || saSyncInFlight;
+          saSyncCleanBtn.textContent = saCleanInFlight ? 'Cleaning...' : 'Clean All Earnings to ₦0';
         }
         if (saSyncStatus) {
           const cloudSummary = snap
@@ -3306,11 +3387,12 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
             if (!cloudAuth || !cloudAuth.accountId) return false;
             const claimed = await fb.claimPartnerSession(cloudAuth, cloudAuth.authKey);
             if (claimed && claimed.account) {
+              const canApplyClaimedBal = Boolean(latestCloudSnap?.earningsResetReady || !latestCloudSnap?.earningsResetChecked);
               if (claimed.account.name) accountObj.name = claimed.account.name;
               if (claimed.account.location) accountObj.location = claimed.account.location;
               if (claimed.account.university) accountObj.university = claimed.account.university;
               if (claimed.account.helperId) accountObj.helperId = claimed.account.helperId;
-              if (typeof claimed.account.balance === 'number') accountObj.balance = claimed.account.balance;
+              if (canApplyClaimedBal && typeof claimed.account.balance === 'number') accountObj.balance = claimed.account.balance;
               if (claimed.account.ownerUid) accountObj.ownerUid = claimed.account.ownerUid;
               saveState();
             }
@@ -3385,6 +3467,13 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
           }
         }
 
+        if (isSuperAdminOnSite && cloud.authReady && cloud.user && cloud.user.isAdmin && cloud.earningsResetChecked && !cloud.earningsResetReady && !saAutoCleanAttempted && !saCleanInFlight) {
+          saAutoCleanAttempted = true;
+          void runSuperAdminCleanEarnings(true);
+          return;
+        }
+
+        const allowCloudEarnings = Boolean(!cloud.earningsResetChecked || cloud.earningsResetReady);
         const partnerMap = new Map();
         (cloud.partnerAccounts || []).forEach(pa => {
           if (pa && pa.id && !locallyDeletedIds.has(pa.id)) partnerMap.set(pa.id, pa);
@@ -3404,7 +3493,10 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
               const prev = prevAccountsMap.get(pa.id) || {};
               const normLogin = pa.role === 'scout_admin' && String(pa.loginName || '').trim().toLowerCase() === 'scoutsadmin' ? 'scoutadmin' : pa.loginName;
               const cleanAv = isRealImageSrc(pa.avatar) ? pa.avatar : (isRealImageSrc(prev.avatar) ? prev.avatar : '');
-              nextAccounts.push({ ...prev, ...pa, loginName: normLogin || prev.loginName || '', avatar: cleanAv });
+              const nextBal = allowCloudEarnings
+                ? (typeof pa.balance === 'number' ? pa.balance : Number(prev.balance || 0))
+                : 0;
+              nextAccounts.push({ ...prev, ...pa, loginName: normLogin || prev.loginName || '', avatar: cleanAv, balance: nextBal });
             }
           });
 
@@ -3420,7 +3512,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
               ...v,
               role: 'vendor',
               avatar: cleanAv,
-              balance: typeof pa.balance === 'number' ? pa.balance : Number(prev.balance || 0),
+              balance: allowCloudEarnings ? (typeof pa.balance === 'number' ? pa.balance : Number(prev.balance || 0)) : 0,
               loginName: pa.loginName || prev.loginName || '',
               code: pa.code || prev.code || ''
             });
@@ -3434,7 +3526,9 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
             const prev = prevAccountsMap.get(s.id) || {};
             const privContact = (cloud.scoutContacts && cloud.scoutContacts[s.id]) || null;
             const revs = (cloud.scoutReviews && Array.isArray(cloud.scoutReviews[s.id])) ? cloud.scoutReviews[s.id].map(r => ({ ...r, date: r.dateLabel || r.date || 'Recent' })) : (prev.reviews || []);
-            const ledger = (cloud.scoutLedgers && Array.isArray(cloud.scoutLedgers[s.id])) ? cloud.scoutLedgers[s.id].map(tx => ({ ...tx, date: tx.dateLabel || tx.date || 'Recent' })) : (prev.history || []);
+            const ledger = allowCloudEarnings
+              ? ((cloud.scoutLedgers && Array.isArray(cloud.scoutLedgers[s.id])) ? cloud.scoutLedgers[s.id].map(tx => ({ ...tx, date: tx.dateLabel || tx.date || 'Recent' })) : (prev.history || []))
+              : [];
             const sBase = Number(s.baseFee || (s.unlockFee ? Math.round(Number(s.unlockFee) / 1.10) : 3000));
             const sPub = Number(s.unlockFee || Math.round(sBase * 1.10));
             nextAccounts.push({
@@ -3449,7 +3543,8 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
               contactUnlocked: Boolean(privContact),
               reviews: revs,
               history: ledger,
-              balance: typeof pa.balance === 'number' ? pa.balance : Number(prev.balance || 0),
+              jobsCompleted: allowCloudEarnings ? Number(s.jobsCompleted || 0) : 0,
+              balance: allowCloudEarnings ? (typeof pa.balance === 'number' ? pa.balance : Number(prev.balance || 0)) : 0,
               loginName: pa.loginName || prev.loginName || '',
               code: pa.code || prev.code || ''
             });
@@ -3496,26 +3591,32 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
 
         if (cloud.user) {
           const isFullAdmin = Boolean(cloud.user.isAdmin);
-          if (isFullAdmin || Number(cloud.vendorAdminBalance || 0) > 0) state.vendorAdminBalance = Number(cloud.vendorAdminBalance || 0);
-          if (isFullAdmin || Number(cloud.scoutAdminBalance || 0) > 0) state.scoutAdminBalance = Number(cloud.scoutAdminBalance || 0);
-          if (isFullAdmin || Number(cloud.helperAdminBalance || 0) > 0) state.helperAdminBalance = Number(cloud.helperAdminBalance || 0);
-          const mapOrder = o => ({ ...o, createdAt: o.createdDateLabel || o.createdAt || 'Recent' });
-          const mapFeat = f => ({ ...f, date: f.dateLabel || f.date || 'Recent' });
-          const mapWd = w => ({ ...w, createdAt: w.createdDateLabel || w.createdAt || 'Recent' });
-          const mapHu = u => ({ ...u, createdAt: u.createdDateLabel || u.createdAt || 'Recent' });
-          const mapSu = u => ({ ...u, createdAt: u.createdDateLabel || u.createdAt || 'Recent' });
-          const mapSb = b => ({ ...b, createdAt: b.createdDateLabel || b.createdAt || 'Recent' });
-          const mapSub = s => ({ ...s, createdAt: s.createdDateLabel || s.createdAt || 'Recent' });
+          if (allowCloudEarnings) {
+            if (isFullAdmin || Number(cloud.vendorAdminBalance || 0) > 0) state.vendorAdminBalance = Number(cloud.vendorAdminBalance || 0);
+            if (isFullAdmin || Number(cloud.scoutAdminBalance || 0) > 0) state.scoutAdminBalance = Number(cloud.scoutAdminBalance || 0);
+            if (isFullAdmin || Number(cloud.helperAdminBalance || 0) > 0) state.helperAdminBalance = Number(cloud.helperAdminBalance || 0);
+            const mapOrder = o => ({ ...o, createdAt: o.createdDateLabel || o.createdAt || 'Recent' });
+            const mapFeat = f => ({ ...f, date: f.dateLabel || f.date || 'Recent' });
+            const mapWd = w => ({ ...w, createdAt: w.createdDateLabel || w.createdAt || 'Recent' });
+            const mapHu = u => ({ ...u, createdAt: u.createdDateLabel || u.createdAt || 'Recent' });
+            const mapSu = u => ({ ...u, createdAt: u.createdDateLabel || u.createdAt || 'Recent' });
+            const mapSb = b => ({ ...b, createdAt: b.createdDateLabel || b.createdAt || 'Recent' });
+            const mapSub = s => ({ ...s, createdAt: s.createdDateLabel || s.createdAt || 'Recent' });
 
-          state.orders = isFullAdmin ? (cloud.orders || []).map(mapOrder) : mergeRecordsById(state.orders, cloud.orders, mapOrder);
-          state.featuredPayments = isFullAdmin ? (cloud.featuredRequests || []).map(mapFeat) : mergeRecordsById(state.featuredPayments, cloud.featuredRequests, mapFeat);
-          state.withdrawals = isFullAdmin ? (cloud.withdrawals || []).map(mapWd) : mergeRecordsById(state.withdrawals, cloud.withdrawals, mapWd);
-          state.helperPayments = isFullAdmin ? (cloud.helperUnlocks || []).map(mapHu) : mergeRecordsById(state.helperPayments, cloud.helperUnlocks, mapHu);
-          state.unlockedHelperIds = state.helperPayments.filter(u => u.status === 'confirmed').map(u => u.helperId);
-          state.scoutPayments = isFullAdmin ? (cloud.scoutUnlocks || []).map(mapSu) : mergeRecordsById(state.scoutPayments, cloud.scoutUnlocks, mapSu);
-          state.unlockedScoutIds = state.scoutPayments.filter(u => u.status === 'confirmed').map(u => u.scoutId);
-          state.scoutRequests = isFullAdmin ? (cloud.scoutBookings || []).map(mapSb) : mergeRecordsById(state.scoutRequests, cloud.scoutBookings, mapSb);
-          state.serviceSubmissions = isFullAdmin ? (cloud.serviceSubmissions || []).map(mapSub) : mergeRecordsById(state.serviceSubmissions, cloud.serviceSubmissions, mapSub);
+            state.orders = isFullAdmin ? (cloud.orders || []).map(mapOrder) : mergeRecordsById(state.orders, cloud.orders, mapOrder);
+            state.featuredPayments = isFullAdmin ? (cloud.featuredRequests || []).map(mapFeat) : mergeRecordsById(state.featuredPayments, cloud.featuredRequests, mapFeat);
+            state.withdrawals = isFullAdmin ? (cloud.withdrawals || []).map(mapWd) : mergeRecordsById(state.withdrawals, cloud.withdrawals, mapWd);
+            state.helperPayments = isFullAdmin ? (cloud.helperUnlocks || []).map(mapHu) : mergeRecordsById(state.helperPayments, cloud.helperUnlocks, mapHu);
+            state.unlockedHelperIds = state.helperPayments.filter(u => u.status === 'confirmed').map(u => u.helperId);
+            state.scoutPayments = isFullAdmin ? (cloud.scoutUnlocks || []).map(mapSu) : mergeRecordsById(state.scoutPayments, cloud.scoutUnlocks, mapSu);
+            state.unlockedScoutIds = state.scoutPayments.filter(u => u.status === 'confirmed').map(u => u.scoutId);
+            state.scoutRequests = isFullAdmin ? (cloud.scoutBookings || []).map(mapSb) : mergeRecordsById(state.scoutRequests, cloud.scoutBookings, mapSb);
+            state.serviceSubmissions = isFullAdmin ? (cloud.serviceSubmissions || []).map(mapSub) : mergeRecordsById(state.serviceSubmissions, cloud.serviceSubmissions, mapSub);
+          } else {
+            const mapSub = s => ({ ...s, createdAt: s.createdDateLabel || s.createdAt || 'Recent' });
+            applyZeroEarningsToStateObj(state);
+            state.serviceSubmissions = isFullAdmin ? (cloud.serviceSubmissions || []).map(mapSub) : mergeRecordsById(state.serviceSubmissions, cloud.serviceSubmissions, mapSub);
+          }
         }
 
         if (cloud.authReady && typeof getSessionAccount === 'function') {
@@ -5965,9 +6066,19 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
                 <span class="text-xs font-bold text-indigo-600 dark:text-indigo-400">Total 10% Admin Commission Generated</span>
                 <p class="font-mono tabular-nums text-2xl font-black text-slate-950 dark:text-white mt-0.5">₦${totalAdmin10Generated.toLocaleString()}</p>
               </div>
-              <div class="text-left sm:text-right">
-                <span class="text-xs font-semibold text-slate-500 dark:text-slate-400 block">Gross Confirmed Volume</span>
-                <span class="font-mono tabular-nums text-base font-black text-slate-900 dark:text-slate-100">₦${totalPlatformGenerated.toLocaleString()}</span>
+              <div class="flex flex-wrap items-center gap-3">
+                <div class="text-left sm:text-right">
+                  <span class="text-xs font-semibold text-slate-500 dark:text-slate-400 block">Gross Confirmed Volume</span>
+                  <span class="font-mono tabular-nums text-base font-black text-slate-900 dark:text-slate-100">₦${totalPlatformGenerated.toLocaleString()}</span>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5" data-sa-clean-wrap>
+                  ${saCleanConfirmPending ? `
+                    <button type="button" data-sa-clean-confirm ${saCleanInFlight ? 'disabled' : ''} class="px-3 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold cursor-pointer whitespace-nowrap">${saCleanInFlight ? 'Cleaning...' : 'Confirm Reset to ₦0'}</button>
+                    <button type="button" data-sa-clean-cancel class="px-2.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-bold cursor-pointer whitespace-nowrap">Cancel</button>
+                  ` : `
+                    <button type="button" data-sa-clean-trigger ${saCleanInFlight ? 'disabled' : ''} class="px-3 py-2 rounded-lg border border-rose-500/40 text-rose-600 dark:text-rose-400 hover:bg-rose-600 hover:text-white text-xs font-extrabold transition cursor-pointer whitespace-nowrap">Clean All Earnings to ₦0</button>
+                  `}
+                </div>
               </div>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -6083,6 +6194,26 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
         } else {
           containerEl.innerHTML = balancesOverviewHtml + '<div class="border-t border-slate-200 dark:border-slate-800 pt-5">' + deptPasswordsHtml + '</div><div class="border-t border-slate-200 dark:border-slate-800 pt-5">' + createdAccountsHtml + '</div>';
         }
+
+        containerEl.querySelectorAll('[data-sa-clean-trigger]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            saCleanConfirmPending = true;
+            renderSuperAdminSecurityList(containerEl, activeSection);
+          });
+        });
+
+        containerEl.querySelectorAll('[data-sa-clean-cancel]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            saCleanConfirmPending = false;
+            renderSuperAdminSecurityList(containerEl, activeSection);
+          });
+        });
+
+        containerEl.querySelectorAll('[data-sa-clean-confirm]').forEach(btn => {
+          btn.addEventListener('click', async () => {
+            await runSuperAdminCleanEarnings(false);
+          });
+        });
 
         containerEl.querySelectorAll('[data-sa-acc-filter]').forEach(btn => {
           btn.addEventListener('click', () => {
@@ -6313,16 +6444,18 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
                     existing.loginName = canonicalLogin;
                     existing.code = code;
                     if (claimedAcc) {
+                      const canApplyClaimedBal = Boolean(latestCloudSnap?.earningsResetReady || !latestCloudSnap?.earningsResetChecked);
                       if (claimedAcc.name) existing.name = claimedAcc.name;
                       if (claimedAcc.location) existing.location = claimedAcc.location;
                       if (claimedAcc.university) existing.university = claimedAcc.university;
                       if (claimedAcc.helperId) existing.helperId = claimedAcc.helperId;
-                      if (typeof claimedAcc.balance === 'number') existing.balance = claimedAcc.balance;
+                      if (canApplyClaimedBal && typeof claimedAcc.balance === 'number') existing.balance = claimedAcc.balance;
                       if (isRealImageSrc(claimedAcc.avatar)) existing.avatar = claimedAcc.avatar;
                       if (claimedAcc.ownerUid) existing.ownerUid = claimedAcc.ownerUid;
                     }
                     match = existing;
                   } else {
+                    const canApplyClaimedBal = Boolean(latestCloudSnap?.earningsResetReady || !latestCloudSnap?.earningsResetChecked);
                     match = {
                       id: cloudAuth.accountId,
                       role: cloudAuth.role,
@@ -6333,7 +6466,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
                       ownerUid: claimedAcc?.ownerUid || '',
                       loginName: canonicalLogin,
                       code,
-                      balance: typeof claimedAcc?.balance === 'number' ? claimedAcc.balance : 0,
+                      balance: canApplyClaimedBal && typeof claimedAcc?.balance === 'number' ? claimedAcc.balance : 0,
                       avatar: isRealImageSrc(claimedAcc?.avatar) ? claimedAcc.avatar : ''
                     };
                     state.accounts.push(match);
@@ -6622,9 +6755,14 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
                   <span class="font-extrabold text-slate-900 dark:text-white block">Website &rarr; Firebase Sync</span>
                   <span id="sa-sync-all-status" class="text-slate-600 dark:text-slate-300 break-words block mt-0.5">${escapeHtml(syncStatusText)}</span>
                 </div>
-                <button type="button" id="sa-sync-all-btn" ${saSyncInFlight || !isGoogleSuperAdmin ? 'disabled' : ''} class="w-full sm:w-auto shrink-0 px-4 py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-extrabold transition cursor-pointer whitespace-nowrap">
-                  ${saSyncInFlight ? 'Syncing Everything...' : 'Sync Everything to Firebase'}
-                </button>
+                <div class="flex flex-wrap items-center gap-2 shrink-0">
+                  <button type="button" id="sa-sync-clean-earnings-btn" ${saCleanInFlight ? 'disabled' : ''} class="w-full sm:w-auto px-3.5 py-2.5 rounded-lg border border-rose-500/40 text-rose-600 dark:text-rose-400 hover:bg-rose-600 hover:text-white disabled:opacity-50 text-xs font-extrabold transition cursor-pointer whitespace-nowrap">
+                    ${saCleanInFlight ? 'Cleaning...' : 'Clean All Earnings to ₦0'}
+                  </button>
+                  <button type="button" id="sa-sync-all-btn" ${saSyncInFlight || !isGoogleSuperAdmin ? 'disabled' : ''} class="w-full sm:w-auto px-4 py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-extrabold transition cursor-pointer whitespace-nowrap">
+                    ${saSyncInFlight ? 'Syncing Everything...' : 'Sync Everything to Firebase'}
+                  </button>
+                </div>
               </div>
             </div>
           `;
@@ -6708,6 +6846,13 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
                 await fb.signInPassword(emailVal, passVal);
                 showToast('Connected!', 'Firebase Super Admin session saved for this browser.');
                 if (fb.snapshot?.user?.isAdmin) {
+                  const alreadyReset = typeof fb.checkEarningsResetDone === 'function'
+                    ? await fb.checkEarningsResetDone()
+                    : Boolean(fb.snapshot?.earningsResetReady);
+                  if (!alreadyReset && !saAutoCleanAttempted) {
+                    saAutoCleanAttempted = true;
+                    await runSuperAdminCleanEarnings(true);
+                  }
                   await runSuperAdminFirebaseSync(true);
                 }
               } catch (err) {
@@ -6734,6 +6879,12 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
           if (saSyncAllBtnEl) {
             saSyncAllBtnEl.addEventListener('click', async () => {
               await runSuperAdminFirebaseSync(true);
+            });
+          }
+          const saSyncCleanBtnEl = document.getElementById('sa-sync-clean-earnings-btn');
+          if (saSyncCleanBtnEl) {
+            saSyncCleanBtnEl.addEventListener('click', async () => {
+              await runSuperAdminCleanEarnings(false);
             });
           }
           return;
