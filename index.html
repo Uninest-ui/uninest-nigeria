@@ -3591,10 +3591,10 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
       let marketSearchQuery = '';
       let projectsSearchQuery = '';
       let scoutsSearchQuery = '';
-      let vendorAdminTab = 'vendors'; // 'vendors' | 'add_vendor' | 'orders' | 'products' | 'boosts' | 'withdrawals'
-      let scoutAdminTab = 'scouts'; // 'scouts' | 'add_scout' | 'unlocks' | 'bookings' | 'submissions'
-      let helperAdminTab = 'helpers'; // 'helpers' | 'add_helper' | 'unlocks' | 'submissions'
-      let superAdminTab = 'balances'; // 'balances' | 'accounts' | 'passwords' | 'sync'
+      let vendorAdminTab = 'overview'; // 'overview' | 'vendors' | 'add_vendor' | 'orders' | 'products' | 'boosts' | 'withdrawals'
+      let scoutAdminTab = 'overview'; // 'overview' | 'scouts' | 'add_scout' | 'unlocks' | 'bookings' | 'submissions'
+      let helperAdminTab = 'overview'; // 'overview' | 'helpers' | 'add_helper' | 'unlocks' | 'submissions'
+      let superAdminTab = 'overview'; // 'overview' | 'balances' | 'accounts' | 'passwords' | 'sync'
       let adminMobileMenuOpen = false;
 
       const viewIds = ['home', 'market', 'projects', 'scouts', 'partners'];
@@ -6397,6 +6397,11 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
       if (logoutBtn) {
         logoutBtn.addEventListener('click', () => {
           openedFromSuperAdmin = false;
+          vendorAdminTab = 'overview';
+          scoutAdminTab = 'overview';
+          helperAdminTab = 'overview';
+          superAdminTab = 'overview';
+          adminMobileMenuOpen = false;
           state.sessionAccountId = null;
           saveState();
           const fb = window.UniNestFirebase;
@@ -6520,17 +6525,18 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
             </aside>
 
             <div class="lg:col-span-9 min-w-0 space-y-5">
-              ${kpiHtml}
-              <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 sm:p-6 min-w-0">
-                <div class="flex flex-wrap items-center justify-between gap-3 pb-4 mb-5 border-b border-slate-200 dark:border-slate-800">
-                  <div class="min-w-0 flex-1">
-                    <h2 class="text-base sm:text-lg font-black text-slate-950 dark:text-white">${escapeHtml(sectionTitle || activeItem.label)}</h2>
-                    ${sectionSubtitle ? `<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">${escapeHtml(sectionSubtitle)}</p>` : ''}
+              ${activeItem.id === 'overview' ? kpiHtml : `
+                <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 sm:p-6 min-w-0">
+                  <div class="flex flex-wrap items-center justify-between gap-3 pb-4 mb-5 border-b border-slate-200 dark:border-slate-800">
+                    <div class="min-w-0 flex-1">
+                      <h2 class="text-base sm:text-lg font-black text-slate-950 dark:text-white">${escapeHtml(sectionTitle || activeItem.label)}</h2>
+                      ${sectionSubtitle ? `<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">${escapeHtml(sectionSubtitle)}</p>` : ''}
+                    </div>
+                    ${headerActionHtml ? `<div class="shrink-0">${headerActionHtml}</div>` : ''}
                   </div>
-                  ${headerActionHtml ? `<div class="shrink-0">${headerActionHtml}</div>` : ''}
+                  ${contentHtml}
                 </div>
-                ${contentHtml}
-              </div>
+              `}
             </div>
           </div>
         `;
@@ -6574,18 +6580,21 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
           const totalAdmin10Bal = Number(state.vendorAdminBalance || 0) + Number(state.scoutAdminBalance || 0) + Number(state.helperAdminBalance || 0);
           const totalPartnersCount = (state.accounts || []).filter(a => ['vendor', 'scout', 'project_helper'].includes(a.role)).length;
           const superMenuItems = [
+            { id: 'overview', label: 'Overview', icon: '<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/></svg>' },
             { id: 'balances', label: '10% Balances', icon: '<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>' },
             { id: 'accounts', label: 'Created Accounts', count: totalPartnersCount, icon: '<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>' },
             { id: 'passwords', label: 'Admin Logins', count: 3, icon: '<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/></svg>' },
             { id: 'sync', label: 'Firebase Sync', alertCount: isGoogleSuperAdmin ? 0 : 1, icon: '<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>' },
           ];
+          if (!superMenuItems.some(i => i.id === superAdminTab)) superAdminTab = 'overview';
           const superSectionMeta = {
+            overview: { title: 'Super Admin Overview', sub: 'Summary across all UniNest departments.' },
             balances: { title: 'Department 10% Balances', sub: 'Commission balances and confirmed volume across Vendor, Scout, and Project Helper departments.' },
             accounts: { title: 'All Created Partner Accounts', sub: 'Inspect, edit, rotate codes, or delete any Vendor, Campus Scout, or Project Helper.' },
             passwords: { title: 'Department Admin Passwords & Access', sub: 'Rotate department admin access codes or jump directly into any admin console.' },
             sync: { title: 'Firebase Connection & Cloud Sync', sub: 'Connect your Super Admin Firebase account and sync all records.' },
           };
-          const activeMeta = superSectionMeta[superAdminTab] || superSectionMeta.balances;
+          const activeMeta = superSectionMeta[superAdminTab] || superSectionMeta.overview;
 
           const syncTabHtml = `
             <div class="space-y-4">
@@ -6630,22 +6639,22 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
 
           const superKpiHtml = `
             <div class="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
-              <div class="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+              <button type="button" data-admin-menu-tab="balances" class="text-left p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-indigo-400 transition cursor-pointer">
                 <span class="text-xs text-slate-500 dark:text-slate-400">Total 10% Admin Pool</span>
                 <p class="font-mono tabular-nums text-2xl font-black text-indigo-600 dark:text-indigo-400 mt-1">₦${totalAdmin10Bal.toLocaleString()}</p>
-              </div>
-              <div class="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+              </button>
+              <button type="button" data-admin-menu-tab="accounts" class="text-left p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-indigo-400 transition cursor-pointer">
                 <span class="text-xs text-slate-500 dark:text-slate-400">Created Partner Accounts</span>
                 <p class="font-mono tabular-nums text-2xl font-black text-slate-950 dark:text-white mt-1">${totalPartnersCount}</p>
-              </div>
-              <div class="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+              </button>
+              <button type="button" data-admin-menu-tab="passwords" class="text-left p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-indigo-400 transition cursor-pointer">
                 <span class="text-xs text-slate-500 dark:text-slate-400">Department Admins</span>
                 <p class="font-mono tabular-nums text-2xl font-black text-slate-950 dark:text-white mt-1">3</p>
-              </div>
-              <div class="p-4 rounded-xl bg-white dark:bg-slate-900 border ${isGoogleSuperAdmin ? 'border-emerald-500/40' : 'border-amber-400'}">
+              </button>
+              <button type="button" data-admin-menu-tab="sync" class="text-left p-4 rounded-xl bg-white dark:bg-slate-900 border ${isGoogleSuperAdmin ? 'border-emerald-500/40' : 'border-amber-400'} hover:border-indigo-400 transition cursor-pointer">
                 <span class="text-xs text-slate-500 dark:text-slate-400">Firebase Status</span>
                 <p class="text-base font-black mt-1 ${isGoogleSuperAdmin ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}">${isGoogleSuperAdmin ? 'Connected' : (!authReady ? 'Connecting...' : 'Action Needed')}</p>
-              </div>
+              </button>
             </div>
           `;
 
@@ -6748,6 +6757,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
           const adminCommissionBal = Number(state.vendorAdminBalance || 0);
 
           const vaMenuItems = [
+            { id: 'overview', label: 'Overview', icon: '<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/></svg>' },
             { id: 'vendors', label: 'Vendors', count: vendors.length, icon: '<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>' },
             { id: 'add_vendor', label: 'Add Vendor', icon: '<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>' },
             { id: 'orders', label: 'Orders & Confirm', count: allOrders.length, alertCount: pendingOrders.length, icon: '<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>' },
@@ -6756,9 +6766,10 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
             { id: 'withdrawals', label: 'Withdrawals', count: state.withdrawals.length, alertCount: pendingWithdrawals, icon: '<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"/></svg>' },
           ];
           const validVaIds = vaMenuItems.map(i => i.id);
-          if (!validVaIds.includes(vendorAdminTab)) vendorAdminTab = 'vendors';
+          if (!validVaIds.includes(vendorAdminTab)) vendorAdminTab = 'overview';
 
           const vaMeta = {
+            overview: { title: 'Vendor Admin Overview', sub: 'Marketplace metrics and summary totals.' },
             vendors: { title: `Registered Vendors (${vendors.length})`, sub: 'Manage vendor profiles, campus locations, wallet balances, and login codes.' },
             add_vendor: { title: 'Add Vendor & Create Login Code', sub: 'Create a vendor account with location, opening balance, and access code (min 4 characters).' },
             orders: { title: 'Order Confirmations & Market Desk', sub: 'Verify UBA transfers to UBA 2150445461 before releasing vendor payouts and 10% commission.' },
@@ -7039,32 +7050,32 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
 
           const vaKpiHtml = `
             <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4">
-              <div class="p-4 rounded-xl bg-white dark:bg-slate-900 border ${pendingConfirmTotal > 0 ? 'border-amber-400 bg-amber-500/5' : 'border-slate-200 dark:border-slate-800'}">
+              <button type="button" data-admin-menu-tab="orders" class="text-left p-4 rounded-xl bg-white dark:bg-slate-900 border ${pendingConfirmTotal > 0 ? 'border-amber-400 bg-amber-500/5' : 'border-slate-200 dark:border-slate-800'} hover:border-orange-400 transition cursor-pointer">
                 <span class="text-[11px] text-slate-500 dark:text-slate-400">Pending Confirmations</span>
                 <p class="font-mono tabular-nums text-2xl font-black text-amber-600 dark:text-amber-400 mt-1">${pendingConfirmTotal}</p>
-              </div>
-              <div class="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+              </button>
+              <button type="button" data-admin-menu-tab="orders" class="text-left p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-orange-400 transition cursor-pointer">
                 <span class="text-[11px] text-slate-500 dark:text-slate-400">UniNest 10% Admin Balance</span>
                 <p class="font-mono tabular-nums text-2xl font-black text-indigo-600 dark:text-indigo-400 mt-1">₦${adminCommissionBal.toLocaleString()}</p>
                 ${pendingAdmin10 > 0 ? `<span class="block text-[10px] font-bold text-amber-600 dark:text-amber-400 mt-0.5">+₦${pendingAdmin10.toLocaleString()} pending release</span>` : `<span class="block text-[10px] text-slate-400 mt-0.5">Released 10% fees</span>`}
-              </div>
-              <div class="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+              </button>
+              <button type="button" data-admin-menu-tab="vendors" class="text-left p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-orange-400 transition cursor-pointer">
                 <span class="text-[11px] text-slate-500 dark:text-slate-400">Total Vendors</span>
                 <p class="font-mono tabular-nums text-2xl font-black text-slate-950 dark:text-white mt-1">${vendors.length}</p>
-              </div>
-              <div class="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+              </button>
+              <button type="button" data-admin-menu-tab="vendors" class="text-left p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-orange-400 transition cursor-pointer">
                 <span class="text-[11px] text-slate-500 dark:text-slate-400">Combined Vendor Balances</span>
                 <p class="font-mono tabular-nums text-2xl font-black text-emerald-600 dark:text-emerald-400 mt-1">₦${totalBal.toLocaleString()}</p>
                 ${pendingVendorEscrow > 0 ? `<span class="block text-[10px] font-bold text-amber-600 dark:text-amber-400 mt-0.5">+₦${pendingVendorEscrow.toLocaleString()} awaiting release</span>` : ``}
-              </div>
-              <div class="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+              </button>
+              <button type="button" data-admin-menu-tab="products" class="text-left p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-orange-400 transition cursor-pointer">
                 <span class="text-[11px] text-slate-500 dark:text-slate-400">Published Products</span>
                 <p class="font-mono tabular-nums text-2xl font-black text-slate-950 dark:text-white mt-1">${publishedCount}</p>
-              </div>
-              <div class="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+              </button>
+              <button type="button" data-admin-menu-tab="withdrawals" class="text-left p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-orange-400 transition cursor-pointer">
                 <span class="text-[11px] text-slate-500 dark:text-slate-400">Pending Withdrawals</span>
                 <p class="font-mono tabular-nums text-2xl font-black text-orange-500 mt-1">${pendingWithdrawals}</p>
-              </div>
+              </button>
             </div>
           `;
 
@@ -7700,15 +7711,17 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
 
           const pendingDeskCount = deskSubmissions.filter(s => s.status === 'pending_review').length;
           const sctMenuItems = [
+            { id: 'overview', label: 'Overview', icon: '<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/></svg>' },
             { id: 'scouts', label: 'Campus Scouts', count: scouts.length, icon: '<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>' },
             { id: 'add_scout', label: 'Add Scout', icon: '<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>' },
             { id: 'unlocks', label: 'Unlock Confirms', count: scoutUnlocks.length, alertCount: pendingUnlocks.length, icon: '<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 11V7a4 4 0 118 0m-4 8v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2z"/></svg>' },
             { id: 'bookings', label: 'Fresher Bookings', count: requests.length, alertCount: pendingBookings.length, icon: '<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>' },
             { id: 'submissions', label: 'Desk Forms', count: deskSubmissions.length, alertCount: pendingDeskCount, icon: '<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 8h10M7 12h4m1 8l-4-4H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-3l-4 4z"/></svg>' },
           ];
-          if (!sctMenuItems.some(i => i.id === scoutAdminTab)) scoutAdminTab = 'scouts';
+          if (!sctMenuItems.some(i => i.id === scoutAdminTab)) scoutAdminTab = 'overview';
 
           const sctMeta = {
+            overview: { title: 'Scouts Admin Overview', sub: 'Campus Scouts metrics and payment confirmation totals.' },
             scouts: { title: `Registered Campus Scouts (${scouts.length})`, sub: 'Manage Campus Scout profiles, visibility, login credentials, and wallet payouts.' },
             add_scout: { title: 'Add Campus Scout & Generate Code', sub: 'Register a senior student Scout. UniNest adds +10% automatically to the student unlock fee.' },
             unlocks: { title: `Direct Scout Unlock & Hire Confirmations (${scoutUnlocks.length})`, sub: 'Confirm fresher UBA transfer to unlock contact, release Scout base fee, and credit 10% to Admin.' },
@@ -7905,28 +7918,28 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
 
           const sctKpiHtml = `
             <div class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-3 sm:gap-4">
-              <div class="p-4 rounded-xl bg-white dark:bg-slate-900 border ${pendingConfirmCount > 0 ? 'border-amber-400 bg-amber-500/5' : 'border-slate-200 dark:border-slate-800'}">
+              <button type="button" data-admin-menu-tab="unlocks" class="text-left p-4 rounded-xl bg-white dark:bg-slate-900 border ${pendingConfirmCount > 0 ? 'border-amber-400 bg-amber-500/5' : 'border-slate-200 dark:border-slate-800'} hover:border-sky-400 transition cursor-pointer">
                 <span class="text-xs text-slate-500 dark:text-slate-400">Pending Payment Confirms</span>
                 <p class="font-mono tabular-nums text-2xl font-black text-amber-600 dark:text-amber-400 mt-1">${pendingConfirmCount}</p>
-              </div>
-              <div class="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+              </button>
+              <button type="button" data-admin-menu-tab="unlocks" class="text-left p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-sky-400 transition cursor-pointer">
                 <span class="text-xs text-slate-500 dark:text-slate-400">Scouts 10% Admin Balance</span>
                 <p class="font-mono tabular-nums text-2xl font-black text-indigo-600 dark:text-indigo-400 mt-1">₦${scoutAdminBal.toLocaleString()}</p>
                 ${pendingAdmin10 > 0 ? `<span class="block text-[10px] font-bold text-amber-600 dark:text-amber-400 mt-0.5">+₦${pendingAdmin10.toLocaleString()} pending release</span>` : `<span class="block text-[10px] text-slate-400 mt-0.5">Released 10% fees</span>`}
-              </div>
-              <div class="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+              </button>
+              <button type="button" data-admin-menu-tab="scouts" class="text-left p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-sky-400 transition cursor-pointer">
                 <span class="text-xs text-slate-500 dark:text-slate-400">Active Campus Scouts</span>
                 <p class="font-mono tabular-nums text-2xl font-black text-slate-950 dark:text-white mt-1">${scouts.length}</p>
-              </div>
-              <div class="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+              </button>
+              <button type="button" data-admin-menu-tab="scouts" class="text-left p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-sky-400 transition cursor-pointer">
                 <span class="text-xs text-slate-500 dark:text-slate-400">Scout Earnings Pool</span>
                 <p class="font-mono tabular-nums text-2xl font-black text-emerald-600 dark:text-emerald-400 mt-1">₦${totalEarnings.toLocaleString()}</p>
                 ${pendingScoutEscrow > 0 ? `<span class="block text-[10px] font-bold text-amber-600 dark:text-amber-400 mt-0.5">+₦${pendingScoutEscrow.toLocaleString()} awaiting release</span>` : ``}
-              </div>
-              <div class="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+              </button>
+              <button type="button" data-admin-menu-tab="bookings" class="text-left p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-sky-400 transition cursor-pointer">
                 <span class="text-xs text-slate-500 dark:text-slate-400">Fresher Scout Bookings</span>
                 <p class="font-mono tabular-nums text-2xl font-black text-sky-600 dark:text-sky-400 mt-1">${requests.length}</p>
-              </div>
+              </button>
             </div>
           `;
 
@@ -8459,14 +8472,16 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
           const projectDesks = (state.serviceSubmissions || []).filter(s => s.serviceType === 'project-work');
           const pendingHelperDesk = projectDesks.filter(s => s.status === 'pending_review').length;
           const phaMenuItems = [
+            { id: 'overview', label: 'Overview', icon: '<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/></svg>' },
             { id: 'helpers', label: 'Posted Helpers', count: state.projectHelpers.length, icon: '<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>' },
             { id: 'add_helper', label: 'Post Helper', icon: '<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>' },
             { id: 'unlocks', label: 'Unlock Payments', count: payments.length, alertCount: pendingHelperUnlocks.length, icon: '<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 11V7a4 4 0 118 0m-4 8v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2z"/></svg>' },
             { id: 'submissions', label: 'Work Desk', count: projectDesks.length, alertCount: pendingHelperDesk, icon: '<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>' },
           ];
-          if (!phaMenuItems.some(i => i.id === helperAdminTab)) helperAdminTab = 'helpers';
+          if (!phaMenuItems.some(i => i.id === helperAdminTab)) helperAdminTab = 'overview';
 
           const phaMeta = {
+            overview: { title: 'Helpers Admin Overview', sub: 'Project helpers metrics and pending unlock confirmations.' },
             helpers: { title: `Posted Project Helpers (${state.projectHelpers.length})`, sub: 'Edit academic profiles, manage visibility, review wallet balances, or remove helpers.' },
             add_helper: { title: 'Post Project Helper & Create Code', sub: 'Posted helpers appear on the Projects page. UniNest adds +10% automatically to the student fee.' },
             unlocks: { title: `Contact Unlock Payments (${payments.length})`, sub: 'Confirm student UBA transfer to unlock private helper contact, release helper share, and credit 10% to Admin.' },
@@ -8627,24 +8642,24 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
 
           const phaKpiHtml = `
             <div class="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
-              <div class="p-4 rounded-xl bg-white dark:bg-slate-900 border ${pendingHelperUnlocks.length > 0 ? 'border-amber-400 bg-amber-500/5' : 'border-slate-200 dark:border-slate-800'}">
+              <button type="button" data-admin-menu-tab="unlocks" class="text-left p-4 rounded-xl bg-white dark:bg-slate-900 border ${pendingHelperUnlocks.length > 0 ? 'border-amber-400 bg-amber-500/5' : 'border-slate-200 dark:border-slate-800'} hover:border-emerald-400 transition cursor-pointer">
                 <span class="text-xs text-slate-500 dark:text-slate-400">Pending Helper Unlocks</span>
                 <p class="font-mono tabular-nums text-2xl font-black text-amber-600 dark:text-amber-400 mt-1">${pendingHelperUnlocks.length}</p>
-              </div>
-              <div class="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+              </button>
+              <button type="button" data-admin-menu-tab="unlocks" class="text-left p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-emerald-400 transition cursor-pointer">
                 <span class="text-xs text-slate-500 dark:text-slate-400">Helpers 10% Admin Balance</span>
                 <p class="font-mono tabular-nums text-2xl font-black text-indigo-600 dark:text-indigo-400 mt-1">₦${helperAdminBal.toLocaleString()}</p>
                 ${pendingAdmin10 > 0 ? `<span class="block text-[10px] font-bold text-amber-600 dark:text-amber-400 mt-0.5">+₦${pendingAdmin10.toLocaleString()} pending release</span>` : `<span class="block text-[10px] text-slate-400 mt-0.5">Released 10% fees</span>`}
-              </div>
-              <div class="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+              </button>
+              <button type="button" data-admin-menu-tab="helpers" class="text-left p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-emerald-400 transition cursor-pointer">
                 <span class="text-xs text-slate-500 dark:text-slate-400">Combined Helper Balances</span>
                 <p class="font-mono tabular-nums text-2xl font-black text-emerald-600 dark:text-emerald-400 mt-1">₦${totalHelperBalances.toLocaleString()}</p>
                 ${pendingHelperEscrow > 0 ? `<span class="block text-[10px] font-bold text-amber-600 dark:text-amber-400 mt-0.5">+₦${pendingHelperEscrow.toLocaleString()} awaiting release</span>` : ``}
-              </div>
-              <div class="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+              </button>
+              <button type="button" data-admin-menu-tab="helpers" class="text-left p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-emerald-400 transition cursor-pointer">
                 <span class="text-xs text-slate-500 dark:text-slate-400">Posted Project Helpers</span>
                 <p class="font-mono tabular-nums text-2xl font-black text-slate-950 dark:text-white mt-1">${state.projectHelpers.length}</p>
-              </div>
+              </button>
             </div>
           `;
 
