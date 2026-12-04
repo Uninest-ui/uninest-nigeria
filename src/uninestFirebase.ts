@@ -54,6 +54,12 @@ function sanitizeMediaUrl(val: unknown): string {
   return s;
 }
 
+function clampMediaStr(val: unknown, maxLen = 250000): string {
+  const s = sanitizeMediaUrl(val);
+  if (!s) return '';
+  return s.length > maxLen ? '' : s;
+}
+
 function sanitizeId(val: unknown, maxLen = 128): string {
   const cleaned = String(val ?? '')
     .replace(/[^a-zA-Z0-9_\-]/g, '_')
@@ -737,6 +743,7 @@ class UniNestFirebaseEngine {
         existingOrdersSnap,
         existingFeaturedSnap,
         existingSubmissionsSnap,
+        existingAuthSnap,
       ] = await Promise.all([
         getDoc(doc(db, 'platform_stats', 'summary')),
         getDocs(collection(db, 'vendors')),
@@ -749,6 +756,7 @@ class UniNestFirebaseEngine {
         getDocs(collection(db, 'orders')),
         getDocs(collection(db, 'featured_requests')),
         getDocs(collection(db, 'service_submissions')),
+        getDocs(collection(db, 'partner_auth')).catch(() => null),
       ]);
 
       const existingVendorIds = new Set(existingVendorsSnap.docs.map((d) => d.id));
@@ -756,6 +764,7 @@ class UniNestFirebaseEngine {
       const existingScoutIds = new Set(existingScoutsSnap.docs.map((d) => d.id));
       const existingHelperIds = new Set(existingHelpersSnap.docs.map((d) => d.id));
       const existingAccountMap = new Map(existingAccountsSnap.docs.map((d) => [d.id, d.data()]));
+      const existingAuthIds = existingAuthSnap ? new Set(existingAuthSnap.docs.map((d) => d.id)) : null;
       const existingWithdrawalIds = new Set(existingWithdrawalsSnap.docs.map((d) => d.id));
       const existingBookingIds = new Set(existingBookingsSnap.docs.map((d) => d.id));
       const existingOrderIds = new Set(existingOrdersSnap.docs.map((d) => d.id));
@@ -845,30 +854,55 @@ class UniNestFirebaseEngine {
           counts.accounts += 1;
         }
 
-        const authLogin = String(loginName || '').trim().toLowerCase();
-        const authCode = String(code || '').trim();
-        if (!existingAcc || forceUpdate) {
-          const authLogins = acc.role === 'scout_admin'
-            ? Array.from(new Set([authLogin, 'scoutadmin', 'scoutsadmin']))
-            : [authLogin];
-          const newHashSet = new Set<string>();
-          for (const candidateLogin of authLogins) {
-            const hash = await sha256Hex(`${candidateLogin}:${authCode}`);
-            newHashSet.add(hash);
-            parentOps.push((batch) => {
-              batch.set(doc(db, 'partner_auth', hash), {
-                id: hash,
-                accountId: accId,
-                role: existingAcc?.role || acc.role,
-                name: clampMinStr(acc.name || existingAcc?.name, 2, 120, 'UniNest Partner'),
-                location: clampStr(acc.location || existingAcc?.location || '', 160),
-                university: clampStr(acc.university || existingAcc?.university || '', 120),
-                helperId: clampStr(acc.helperId || existingAcc?.helperId || '', 128),
-                updatedAt: serverTimestamp(),
-              });
-            });
+        const authLogin = String(existingAcc && !forceUpdate ? (existingAcc.loginName || loginName) : loginName).trim().toLowerCase();
+        const authCode = String(existingAcc && !forceUpdate ? (existingAcc.code || code) : code).trim();
+        const authLogins = acc.role === 'scout_admin'
+          ? Array.from(new Set([authLogin, 'scoutadmin', 'scoutsadmin']))
+          : [authLogin];
+        const newHashPairs = await Promise.all(
+          authLogins.map(async (candidateLogin) => ({
+            candidateLogin,
+            hash: await sha256Hex(`${candidateLogin}:${authCode}`),
+          }))
+        );
+        const newHashSet = new Set(newHashPairs.map((x) => x.hash));
+
+        let missingAuthHash = !existingAcc || forceUpdate;
+        if (!missingAuthHash) {
+          for (const { hash } of newHashPairs) {
+            if (existingAuthIds) {
+              if (!existingAuthIds.has(hash)) {
+                missingAuthHash = true;
+                break;
+              }
+            } else {
+              const authCheck = await getDoc(doc(db, 'partner_auth', hash)).catch(() => null);
+              if (!authCheck || !authCheck.exists()) {
+                missingAuthHash = true;
+                break;
+              }
+            }
           }
-          if (existingAcc && existingAcc.loginName && existingAcc.code) {
+        }
+
+        if (missingAuthHash && authLogin.length >= 2 && authCode.length >= 4) {
+          for (const { hash } of newHashPairs) {
+            if (!existingAcc || forceUpdate || (existingAuthIds ? !existingAuthIds.has(hash) : true)) {
+              parentOps.push((batch) => {
+                batch.set(doc(db, 'partner_auth', hash), {
+                  id: hash,
+                  accountId: accId,
+                  role: existingAcc?.role || acc.role,
+                  name: clampMinStr(acc.name || existingAcc?.name, 2, 120, 'UniNest Partner'),
+                  location: clampStr(acc.location || existingAcc?.location || '', 160),
+                  university: clampStr(acc.university || existingAcc?.university || '', 120),
+                  helperId: clampStr(acc.helperId || existingAcc?.helperId || '', 128),
+                  updatedAt: serverTimestamp(),
+                });
+              });
+            }
+          }
+          if (forceUpdate && existingAcc && existingAcc.loginName && existingAcc.code) {
             const prevLogin = String(existingAcc.loginName).trim().toLowerCase();
             const prevCode = String(existingAcc.code).trim();
             const prevVariants = acc.role === 'scout_admin'
@@ -1520,9 +1554,13 @@ class UniNestFirebaseEngine {
   }
 
   public async verifyPartnerCredentials(loginName: string, code: string) {
-    if (!auth.currentUser) return null;
-    const rawLogin = loginName.trim().toLowerCase();
-    const trimmedCode = code.trim();
+    const rawLogin = String(loginName || '').trim().toLowerCase();
+    const trimmedCode = String(code || '').trim();
+    if (!rawLogin || !trimmedCode) return null;
+
+    const u = auth.currentUser || (await signInCustomerAnonymously());
+    if (!u) return null;
+
     const candidates = rawLogin === 'scoutadmin'
       ? ['scoutadmin', 'scoutsadmin']
       : rawLogin === 'scoutsadmin'
@@ -1711,33 +1749,48 @@ class UniNestFirebaseEngine {
     let syncedCount = 0;
     const accounts = Array.isArray(siteState?.accounts) ? siteState.accounts : [];
 
+    const hasValidAuthDoc = async (loginRaw: unknown, codeRaw: unknown): Promise<boolean> => {
+      const l = String(loginRaw || '').trim().toLowerCase();
+      const c = String(codeRaw || '').trim();
+      if (l.length < 2 || c.length < 4) return true;
+      try {
+        const h = await sha256Hex(`${l}:${c}`);
+        const snap = await getDoc(doc(db, 'partner_auth', h));
+        return snap.exists();
+      } catch {
+        return false;
+      }
+    };
+
     if (deptRole === 'vendor_admin') {
       const existingVendorIds = new Set(this.snapshot.vendors.map((v) => v.id));
       const vendors = accounts.filter((a: any) => a?.role === 'vendor' && a?.id && !isDeleted(a.id));
       for (const v of vendors) {
         const vid = sanitizeId(v.id);
-        let needsCreate = !existingVendorIds.has(vid);
-        if (!needsCreate) {
-          try {
-            const accSnap = await getDoc(doc(db, 'partner_accounts', vid));
-            needsCreate = !accSnap.exists();
-          } catch {
-            needsCreate = false;
+        const loginOk = String(v.loginName || '').trim().length >= 2 && String(v.code || '').trim().length >= 4;
+        if (!loginOk) continue;
+        try {
+          let needsRepair = !existingVendorIds.has(vid);
+          if (!needsRepair) {
+            const accSnap = await getDoc(doc(db, 'partner_accounts', vid)).catch(() => null);
+            needsRepair = !accSnap || !accSnap.exists() || !(await hasValidAuthDoc(v.loginName, v.code));
           }
-        }
-        if (needsCreate && v.loginName && v.code) {
-          await this.addVendor(v);
-          syncedCount += 1;
+          if (needsRepair) {
+            await this.updateVendorAccount(v, v);
+            syncedCount += 1;
+          }
+        } catch (err) {
+          console.warn(`Vendor cloud sync skipped for ${vid}:`, (err && (err as Error).message) || err);
         }
       }
       const knownVendorIds = new Set([
         ...this.snapshot.vendors.map((v) => v.id),
-        ...vendors.map((v: any) => v.id),
+        ...vendors.map((v: any) => sanitizeId(v.id)),
       ]);
       const existingProdIds = new Set(this.snapshot.products.map((p) => p.id));
       for (const p of siteState?.products || []) {
         if (!p?.id || isDeleted(p.id) || isDeleted(p.vendorId)) continue;
-        if (!knownVendorIds.has(p.vendorId) || existingProdIds.has(p.id)) continue;
+        if (!knownVendorIds.has(sanitizeId(p.vendorId)) || existingProdIds.has(sanitizeId(p.id))) continue;
         await this.addProduct(p).catch(() => {});
       }
     } else if (deptRole === 'scout_admin') {
@@ -1745,40 +1798,59 @@ class UniNestFirebaseEngine {
       const scouts = accounts.filter((a: any) => a?.role === 'scout' && a?.id && !isDeleted(a.id));
       for (const s of scouts) {
         const sid = sanitizeId(s.id);
-        let needsCreate = !existingScoutIds.has(sid);
-        if (!needsCreate) {
-          try {
-            const accSnap = await getDoc(doc(db, 'partner_accounts', sid));
-            needsCreate = !accSnap.exists();
-          } catch {
-            needsCreate = false;
+        const loginOk = String(s.loginName || '').trim().length >= 2 && String(s.code || '').trim().length >= 4;
+        if (!loginOk) continue;
+        try {
+          let needsRepair = !existingScoutIds.has(sid);
+          if (!needsRepair) {
+            const accSnap = await getDoc(doc(db, 'partner_accounts', sid)).catch(() => null);
+            needsRepair = !accSnap || !accSnap.exists() || !(await hasValidAuthDoc(s.loginName, s.code));
           }
-        }
-        if (needsCreate && s.loginName && s.code) {
-          await this.addCampusScout(s, Array.isArray(s.history) ? s.history[0] : undefined);
-          syncedCount += 1;
+          if (needsRepair) {
+            await this.updateCampusScoutAccount(s, s);
+            syncedCount += 1;
+          }
+        } catch (err) {
+          console.warn(`Scout cloud sync skipped for ${sid}:`, (err && (err as Error).message) || err);
         }
       }
     } else if (deptRole === 'project_helper_admin') {
       const existingHelperIds = new Set(this.snapshot.projectHelpers.map((h) => h.id));
+      const cloudHelperMap = new Map(this.snapshot.projectHelpers.map((h) => [h.id, h]));
       const helperAccounts = accounts.filter((a: any) => a?.role === 'project_helper' && a?.id && !isDeleted(a.id));
       for (const hAcc of helperAccounts) {
         const hid = sanitizeId(hAcc.helperId || hAcc.id);
-        if (isDeleted(hid)) continue;
-        const hProfile = (siteState?.projectHelpers || []).find((x: any) => x.id === hid);
-        if (!hProfile) continue;
-        let needsCreate = !existingHelperIds.has(hid);
-        if (!needsCreate) {
-          try {
-            const accSnap = await getDoc(doc(db, 'partner_accounts', sanitizeId(hAcc.id)));
-            needsCreate = !accSnap.exists();
-          } catch {
-            needsCreate = false;
+        const accId = sanitizeId(hAcc.id);
+        if (isDeleted(hid) || isDeleted(accId)) continue;
+        const loginOk = String(hAcc.loginName || '').trim().length >= 2 && String(hAcc.code || '').trim().length >= 4;
+        if (!loginOk) continue;
+
+        const hProfile =
+          (siteState?.projectHelpers || []).find((x: any) => x.id === hid) ||
+          cloudHelperMap.get(hid) || {
+            id: hid,
+            name: hAcc.name || 'Project Helper',
+            campus: hAcc.location || 'Campus',
+            specialty: 'Academic Support',
+            bio: '',
+            baseFee: 5000,
+            unlockFee: 5500,
+            active: true,
+            photo: hAcc.avatar || '',
+          };
+
+        try {
+          let needsRepair = !existingHelperIds.has(hid);
+          if (!needsRepair) {
+            const accSnap = await getDoc(doc(db, 'partner_accounts', accId)).catch(() => null);
+            needsRepair = !accSnap || !accSnap.exists() || !(await hasValidAuthDoc(hAcc.loginName, hAcc.code));
           }
-        }
-        if (needsCreate && hAcc.loginName && hAcc.code) {
-          await this.addProjectHelper(hProfile, hAcc);
-          syncedCount += 1;
+          if (needsRepair) {
+            await this.updateProjectHelperAccount(hProfile, hAcc, hProfile, hAcc);
+            syncedCount += 1;
+          }
+        } catch (err) {
+          console.warn(`Helper cloud sync skipped for ${hid}:`, (err && (err as Error).message) || err);
         }
       }
     }
@@ -2527,51 +2599,68 @@ class UniNestFirebaseEngine {
   }
 
   public async addVendor(account: any): Promise<void> {
-    if (!auth.currentUser) return;
+    if (!auth.currentUser) throw new Error('Not signed in to cloud session.');
     const vid = sanitizeId(account.id);
-    const batch = writeBatch(db);
-    batch.set(doc(db, 'vendors', vid), {
+    const name = clampMinStr(account.name, 2, 120, 'Vendor');
+    const university = clampMinStr(account.university || account.location, 2, 120, 'Campus');
+    const location = clampMinStr(account.location || account.university, 2, 160, 'Campus');
+    const shopTagline = clampStr(account.shopTagline || `Verified shop serving ${university}.`, 300);
+    const avatar = clampMediaStr(account.avatar, 250000);
+    const loginName = clampMinStr(String(account.loginName || '').trim().toLowerCase(), 2, 60, 'vendor');
+    const code = clampMinStr(String(account.code || '').trim(), 4, 60, 'VND-0000');
+    const balance = nonNegNum(account.balance, 0);
+
+    const vendorDoc = {
       id: vid,
       ownerUid: '',
-      name: clampStr(account.name, 120, 'Vendor'),
-      university: clampStr(account.university || account.location, 120, 'Campus'),
-      location: clampStr(account.location, 160, 'Campus'),
-      shopTagline: clampStr(account.shopTagline || `Verified shop serving ${account.university}.`, 300),
-      avatar: clampStr(sanitizeMediaUrl(account.avatar), 250000),
+      name,
+      university,
+      location,
+      shopTagline,
+      avatar,
       isFeatured: false,
       featuredPlan: '',
       featuredUntil: '',
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
-    });
-    batch.set(doc(db, 'partner_accounts', vid), {
+    };
+    const accountDoc = {
       id: vid,
       ownerUid: '',
       role: 'vendor',
-      name: clampStr(account.name, 120, 'Vendor'),
-      loginName: clampStr(account.loginName, 60),
-      code: clampStr(account.code, 60),
-      location: clampStr(account.location, 160),
-      university: clampStr(account.university, 120),
+      name,
+      loginName,
+      code,
+      location,
+      university,
       helperId: '',
-      avatar: clampStr(sanitizeMediaUrl(account.avatar), 250000),
-      balance: nonNegNum(account.balance, 0),
+      avatar,
+      balance,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
-    });
-    const hash = await sha256Hex(`${String(account.loginName).trim().toLowerCase()}:${String(account.code).trim()}`);
+    };
+
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'vendors', vid), vendorDoc);
+    batch.set(doc(db, 'partner_accounts', vid), accountDoc);
+    const hash = await sha256Hex(`${loginName}:${code}`);
     batch.set(doc(db, 'partner_auth', hash), {
       id: hash,
       accountId: vid,
       role: 'vendor',
-      name: clampStr(account.name, 120, 'Vendor'),
-      location: clampStr(account.location, 160),
-      university: clampStr(account.university, 120),
+      name,
+      location,
+      university,
       helperId: '',
       updatedAt: serverTimestamp(),
     });
     try {
       await batch.commit();
+      if (!this.snapshot.vendors.some((v) => v.id === vid)) {
+        this.snapshot.vendors = [...this.snapshot.vendors, { ...vendorDoc, createdAt: null, updatedAt: null }];
+      }
+      this.upsertSnapshotPartnerAccount({ ...accountDoc, createdAt: null, updatedAt: null });
+      this.emit();
     } catch (err) {
       handleFirestoreError(err, OperationType.CREATE, `vendors/${vid}`);
     }
@@ -2658,62 +2747,84 @@ class UniNestFirebaseEngine {
   }
 
   public async addProjectHelper(helper: any, account: any): Promise<void> {
-    if (!auth.currentUser) return;
+    if (!auth.currentUser) throw new Error('Not signed in to cloud session.');
     const hid = sanitizeId(helper.id);
     const accId = sanitizeId(account.id);
-    const phone = clampStr(helper.phone || '+234 903 984 7154', 40);
-    const masked = phone.length >= 8 ? `${phone.slice(0, 8)} ••• ••${phone.slice(-2)}` : '+234 *** ****';
-    const batch = writeBatch(db);
-    batch.set(doc(db, 'project_helpers', hid), {
+    const name = clampMinStr(helper.name || account.name, 2, 120, 'Helper');
+    const specialty = clampMinStr(helper.specialty, 2, 200, 'Academic Support');
+    const campus = clampMinStr(helper.campus || account.location, 2, 120, 'Campus');
+    const phone = clampMinStr(helper.phone, 6, 40, '+234 903 984 7154');
+    const digits = String(helper.whatsapp || phone).replace(/\D/g, '');
+    const wa = clampMinStr(digits, 6, 30, '2349039847154');
+    const email = clampMinStr(helper.email, 3, 150, 'academicdesk@uninestnigeria.com');
+    const masked = clampMinStr(phone.length >= 8 ? `${phone.slice(0, 8)} ••• ••${phone.slice(-2)}` : '+234 *** ****', 4, 40, '+234 *** ****');
+    const photo = clampMediaStr(helper.photo || account.avatar, 250000);
+    const bio = clampStr(helper.bio, 600);
+    const baseFee = posNum(helper.baseFee, 5000);
+    const unlockFee = posNum(helper.unlockFee, Math.round(baseFee * 1.10));
+    const loginName = clampMinStr(String(account.loginName || '').trim().toLowerCase(), 2, 60, 'helper');
+    const code = clampMinStr(String(account.code || '').trim(), 4, 60, 'PRJ-0000');
+
+    const helperDoc = {
       id: hid,
       ownerUid: '',
-      name: clampStr(helper.name, 120, 'Helper'),
-      specialty: clampStr(helper.specialty, 200, 'Academic Support'),
-      campus: clampStr(helper.campus, 120, 'Campus'),
-      photo: clampStr(helper.photo, 250000),
-      bio: clampStr(helper.bio, 600),
+      name,
+      specialty,
+      campus,
+      photo,
+      bio,
       maskedPhone: masked,
-      baseFee: posNum(helper.baseFee, 5000),
-      unlockFee: posNum(helper.unlockFee, 5500),
+      baseFee,
+      unlockFee,
       active: true,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
-    });
-    batch.set(doc(db, 'project_helpers', hid, 'private', 'contact'), {
-      id: 'contact',
-      phone,
-      whatsapp: clampStr(helper.whatsapp || phone.replace(/\D/g, ''), 30),
-      email: clampStr(helper.email || 'academicdesk@uninestnigeria.com', 150),
-      updatedAt: serverTimestamp(),
-    });
-    batch.set(doc(db, 'partner_accounts', accId), {
+    };
+    const accountDoc = {
       id: accId,
       ownerUid: '',
       role: 'project_helper',
-      name: clampStr(account.name, 120),
-      loginName: clampStr(account.loginName, 60),
-      code: clampStr(account.code, 60),
-      location: clampStr(account.location, 160),
+      name,
+      loginName,
+      code,
+      location: campus,
       university: '',
       helperId: hid,
-      avatar: clampStr(account.avatar, 250000),
+      avatar: photo,
       balance: 0,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
+    };
+
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'project_helpers', hid), helperDoc);
+    batch.set(doc(db, 'project_helpers', hid, 'private', 'contact'), {
+      id: 'contact',
+      phone,
+      whatsapp: wa,
+      email,
+      updatedAt: serverTimestamp(),
     });
-    const hash = await sha256Hex(`${String(account.loginName).trim().toLowerCase()}:${String(account.code).trim()}`);
+    batch.set(doc(db, 'partner_accounts', accId), accountDoc);
+    const hash = await sha256Hex(`${loginName}:${code}`);
     batch.set(doc(db, 'partner_auth', hash), {
       id: hash,
       accountId: accId,
       role: 'project_helper',
-      name: clampStr(account.name, 120),
-      location: clampStr(account.location, 160),
+      name,
+      location: campus,
       university: '',
       helperId: hid,
       updatedAt: serverTimestamp(),
     });
     try {
       await batch.commit();
+      if (!this.snapshot.projectHelpers.some((h) => h.id === hid)) {
+        this.snapshot.projectHelpers = [{ ...helperDoc, createdAt: null, updatedAt: null }, ...this.snapshot.projectHelpers];
+      }
+      this.snapshot.helperContacts[hid] = { id: 'contact', phone, whatsapp: wa, email };
+      this.upsertSnapshotPartnerAccount({ ...accountDoc, createdAt: null, updatedAt: null });
+      this.emit();
     } catch (err) {
       handleFirestoreError(err, OperationType.CREATE, `project_helpers/${hid}`);
     }
@@ -2768,56 +2879,72 @@ class UniNestFirebaseEngine {
   }
 
   public async addCampusScout(scout: any, initialTx?: any): Promise<void> {
-    if (!auth.currentUser) return;
+    if (!auth.currentUser) throw new Error('Not signed in to cloud session.');
     const sid = sanitizeId(scout.id);
-    const phone = clampStr(scout.phone || '+234 903 984 7154', 40);
-    const masked = phone.length >= 8 ? `${phone.slice(0, 8)} ••• ••${phone.slice(-2)}` : '+234 *** ****';
-    const batch = writeBatch(db);
-    batch.set(doc(db, 'scouts', sid), {
+    const name = clampMinStr(scout.name, 2, 120, 'Campus Scout');
+    const location = clampMinStr(scout.location, 2, 120, 'Campus');
+    const specialty = clampMinStr(scout.specialty, 2, 200, 'Clearance & Campus Support');
+    const phone = clampMinStr(scout.phone, 6, 40, '+234 903 984 7154');
+    const digits = String(scout.whatsapp || phone).replace(/\D/g, '');
+    const wa = clampMinStr(digits, 6, 30, '2349039847154');
+    const masked = clampMinStr(phone.length >= 8 ? `${phone.slice(0, 8)} ••• ••${phone.slice(-2)}` : '+234 *** ****', 4, 40, '+234 *** ****');
+    const photo = clampMediaStr(scout.avatar, 250000);
+    const bio = clampStr(scout.bio, 600);
+    const baseFee = posNum(scout.baseFee, 3000);
+    const unlockFee = posNum(scout.unlockFee, Math.round(baseFee * 1.10));
+    const loginName = clampMinStr(String(scout.loginName || '').trim().toLowerCase(), 2, 60, 'scout');
+    const code = clampMinStr(String(scout.code || '').trim(), 4, 60, 'SCT-0000');
+    const balance = nonNegNum(scout.balance, 0);
+
+    const scoutDoc = {
       id: sid,
       ownerUid: '',
-      name: clampStr(scout.name, 120, 'Campus Scout'),
-      location: clampStr(scout.location, 120, 'Campus'),
-      specialty: clampStr(scout.specialty, 200, 'Clearance & Campus Support'),
-      photo: clampStr(scout.avatar, 250000),
-      bio: clampStr(scout.bio, 600),
+      name,
+      location,
+      specialty,
+      photo,
+      bio,
       maskedPhone: masked,
-      baseFee: posNum(scout.baseFee, 3000),
-      unlockFee: posNum(scout.unlockFee, 3300),
+      baseFee,
+      unlockFee,
       jobsCompleted: 0,
       active: true,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
-    });
-    batch.set(doc(db, 'scouts', sid, 'private', 'contact'), {
-      id: 'contact',
-      phone,
-      whatsapp: clampStr(scout.whatsapp || phone.replace(/\D/g, ''), 30),
-      updatedAt: serverTimestamp(),
-    });
-    batch.set(doc(db, 'partner_accounts', sid), {
+    };
+    const accountDoc = {
       id: sid,
       ownerUid: '',
       role: 'scout',
-      name: clampStr(scout.name, 120),
-      loginName: clampStr(scout.loginName, 60),
-      code: clampStr(scout.code, 60),
-      location: clampStr(scout.location, 160),
-      university: clampStr(scout.location, 120),
+      name,
+      loginName,
+      code,
+      location,
+      university: location,
       helperId: '',
-      avatar: clampStr(scout.avatar, 250000),
-      balance: nonNegNum(scout.balance, 0),
+      avatar: photo,
+      balance,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
+    };
+
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'scouts', sid), scoutDoc);
+    batch.set(doc(db, 'scouts', sid, 'private', 'contact'), {
+      id: 'contact',
+      phone,
+      whatsapp: wa,
+      updatedAt: serverTimestamp(),
     });
-    const hash = await sha256Hex(`${String(scout.loginName).trim().toLowerCase()}:${String(scout.code).trim()}`);
+    batch.set(doc(db, 'partner_accounts', sid), accountDoc);
+    const hash = await sha256Hex(`${loginName}:${code}`);
     batch.set(doc(db, 'partner_auth', hash), {
       id: hash,
       accountId: sid,
       role: 'scout',
-      name: clampStr(scout.name, 120),
-      location: clampStr(scout.location, 160),
-      university: clampStr(scout.location, 120),
+      name,
+      location,
+      university: location,
       helperId: '',
       updatedAt: serverTimestamp(),
     });
@@ -2826,17 +2953,23 @@ class UniNestFirebaseEngine {
       batch.set(doc(db, 'scouts', sid, 'ledger', txId), {
         id: txId,
         scoutId: sid,
-        dateLabel: clampStr(initialTx.date, 40),
+        dateLabel: clampStr(initialTx.date, 40, 'Recent'),
         amount: posNum(initialTx.amount, 1),
         balanceAfter: nonNegNum(initialTx.balanceAfter, 0),
-        channel: clampStr(initialTx.channel, 80),
-        note: clampStr(initialTx.note, 200),
+        channel: clampMinStr(initialTx.channel, 2, 80, 'UBA · 2150445461'),
+        note: clampMinStr(initialTx.note, 2, 200, 'Opening Scout Earnings Balance'),
         type: initialTx.type === 'debit' ? 'debit' : 'credit',
         createdAt: serverTimestamp(),
       });
     }
     try {
       await batch.commit();
+      if (!this.snapshot.scouts.some((s) => s.id === sid)) {
+        this.snapshot.scouts = [...this.snapshot.scouts, { ...scoutDoc, createdAt: null, updatedAt: null }];
+      }
+      this.snapshot.scoutContacts[sid] = { id: 'contact', phone, whatsapp: wa };
+      this.upsertSnapshotPartnerAccount({ ...accountDoc, createdAt: null, updatedAt: null });
+      this.emit();
     } catch (err) {
       handleFirestoreError(err, OperationType.CREATE, `scouts/${sid}`);
     }

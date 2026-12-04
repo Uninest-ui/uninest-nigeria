@@ -3367,13 +3367,20 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
         const fb = window.UniNestFirebase;
         if (!fb || !accountObj || accountObj.role === 'super_admin') return false;
         const snapUser = latestCloudSnap?.user || fb.snapshot?.user || null;
-        if (snapUser?.isAdmin) return true;
+        if (snapUser?.isAdmin) {
+          if (['vendor_admin', 'scout_admin', 'project_helper_admin'].includes(accountObj.role) && !syncedDeptSessionIds.has(accountObj.id)) {
+            syncedDeptSessionIds.add(accountObj.id);
+            await fb.syncDeptAccountsToCloud?.(accountObj.role, state, locallyDeletedIds).catch(() => {});
+          }
+          return true;
+        }
 
         const existingSess = fb.snapshot?.partnerSession || latestCloudSnap?.partnerSession || null;
         if (snapUser && existingSess && existingSess.accountId === accountObj.id) {
           if (['vendor_admin', 'scout_admin', 'project_helper_admin'].includes(accountObj.role) && !syncedDeptSessionIds.has(accountObj.id)) {
             syncedDeptSessionIds.add(accountObj.id);
             await fb.syncDeptAccountsToCloud?.(accountObj.role, state, locallyDeletedIds).catch(() => {});
+            await fb.hydrateDeptAdminAccounts?.(accountObj.role, state.accounts).catch(() => {});
           }
           return true;
         }
@@ -3583,25 +3590,47 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
         }
 
         if (Array.isArray(cloud.projectHelpers) && (cloud.projectHelpers.length > 0 || hasCloudCatalog)) {
-          state.projectHelpers = cloud.projectHelpers
-            .filter(h => h && !locallyDeletedIds.has(h.id))
+          const prevHelpersMap = new Map((state.projectHelpers || []).map(h => [h.id, h]));
+          const seenHelperIds = new Set();
+          const nextHelpers = cloud.projectHelpers
+            .filter(h => h && h.id && !locallyDeletedIds.has(h.id))
             .map(h => {
+              seenHelperIds.add(h.id);
+              const prev = prevHelpersMap.get(h.id) || {};
               const priv = (cloud.helperContacts && cloud.helperContacts[h.id]) || null;
-              const revs = (cloud.helperReviews && Array.isArray(cloud.helperReviews[h.id])) ? cloud.helperReviews[h.id].map(r => ({ ...r, date: r.dateLabel || r.date || 'Recent' })) : [];
+              const revs = (cloud.helperReviews && Array.isArray(cloud.helperReviews[h.id]))
+                ? cloud.helperReviews[h.id].map(r => ({ ...r, date: r.dateLabel || r.date || 'Recent' }))
+                : (Array.isArray(prev.reviews) ? prev.reviews : []);
               const hBase = Number(h.baseFee || (h.unlockFee ? Math.round(Number(h.unlockFee) / 1.10) : 5000));
               const hPub = Number(h.unlockFee || Math.round(hBase * 1.10));
+              const resolvedPhone = priv
+                ? priv.phone
+                : (prev.phone && !isMaskedContactValue(prev.phone) ? prev.phone : (h.maskedPhone || '+234 *** ****'));
+              const resolvedWhatsapp = priv ? priv.whatsapp : (prev.whatsapp || '');
+              const resolvedEmail = priv
+                ? priv.email
+                : (prev.email && !isMaskedContactValue(prev.email) ? prev.email : 'Unlocks after payment');
+              const resolvedPhoto = isRealImageSrc(h.photo) ? h.photo : (isRealImageSrc(prev.photo) ? prev.photo : '');
               return {
+                ...prev,
                 ...h,
-                photo: isRealImageSrc(h.photo) ? h.photo : '',
+                photo: resolvedPhoto,
                 baseFee: hBase,
                 unlockFee: hPub,
-                phone: priv ? priv.phone : (h.maskedPhone || '+234 *** ****'),
-                whatsapp: priv ? priv.whatsapp : '',
-                email: priv ? priv.email : 'Unlocks after payment',
-                contactUnlocked: Boolean(priv),
+                phone: resolvedPhone,
+                whatsapp: resolvedWhatsapp,
+                email: resolvedEmail,
+                contactUnlocked: Boolean(priv || prev.contactUnlocked),
                 reviews: revs
               };
             });
+
+          (state.projectHelpers || []).forEach(h => {
+            if (h && h.id && !seenHelperIds.has(h.id) && !locallyDeletedIds.has(h.id)) {
+              nextHelpers.push(h);
+            }
+          });
+          state.projectHelpers = nextHelpers;
         }
 
         if (cloud.user) {
@@ -6314,6 +6343,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
               const acc = state.accounts.find(a => a.id === accId);
               if (!acc) return;
               openedFromSuperAdmin = true;
+              syncedDeptSessionIds.delete(acc.id);
               state.sessionAccountId = acc.id;
               saveState();
               if (dashSuperAdminPanel) dashSuperAdminPanel.classList.add('hidden');
@@ -6422,6 +6452,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
             });
             const isSuperAdminAttempt = uname === 'superadmin' || Boolean(match && match.role === 'super_admin');
             let verifiedAdminDept = false;
+            let cloudLookupReachable = false;
 
             if (fb && !isSuperAdminAttempt) {
               let activeCloudUser = latestCloudSnap?.user || fb?.snapshot?.user || null;
@@ -6435,6 +6466,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
                 let cloudAuth = null;
                 try {
                   cloudAuth = await fb.verifyPartnerCredentials(uname, code);
+                  cloudLookupReachable = true;
                 } catch (_) {}
                 const hasAuthInCloud = activeCloudUser.isAdmin
                   ? (latestCloudSnap?.partnerAccounts || []).some(pa => {
@@ -6494,7 +6526,9 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
 
             if (!match) {
               if (loginErrorEl) {
-                loginErrorEl.textContent = 'Invalid Login Name or Password. Please verify your credentials.';
+                loginErrorEl.textContent = (!isSuperAdminAttempt && fb && !cloudLookupReachable)
+                  ? 'Connection error: Could not reach the login server. Check your internet connection and tap Log In again.'
+                  : 'Invalid Login Name or Password. Please verify your credentials.';
                 loginErrorEl.classList.remove('hidden');
               }
               return;
@@ -6504,6 +6538,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
               loginErrorEl.classList.add('hidden');
             }
             openedFromSuperAdmin = false;
+            syncedDeptSessionIds.delete(match.id);
             state.sessionAccountId = match.id;
             saveState();
             updateCloudUiBadges(latestCloudSnap);
@@ -7292,28 +7327,47 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
               showToast('Login Name Exists', `"${vLogin}" is already used by another account. Choose a different Login Name.`);
               return;
             }
-            const newAcc = { id: `vnd-${Date.now()}`, role: 'vendor', name: vName, university: vUni, location: vLoc, shopTagline: `Verified shop serving ${vUni}.`, isFeatured: false, featuredPlan: '', featuredUntil: '', balance: vBal, loginName: vLogin, code: vCode, avatar: '' };
-            state.accounts.push(newAcc);
-            saveState();
-            const fb = window.UniNestFirebase;
-            let syncedOnline = false;
-            if (fb && typeof fb.addVendor === 'function') {
-              try {
-                if (await ensureCloudWriteAccess(user)) {
-                  await fb.addVendor(newAcc);
-                  syncedOnline = true;
+            const formEl = e.currentTarget;
+            const submitBtn = formEl?.querySelector('button[type="submit"]');
+            const prevBtnText = submitBtn ? submitBtn.textContent : '';
+            if (submitBtn) {
+              submitBtn.disabled = true;
+              submitBtn.textContent = 'Saving Vendor...';
+            }
+            try {
+              const newAcc = { id: `vnd-${Date.now()}`, role: 'vendor', name: vName, university: vUni, location: vLoc, shopTagline: `Verified shop serving ${vUni}.`, isFeatured: false, featuredPlan: '', featuredUntil: '', balance: vBal, loginName: vLogin, code: vCode, avatar: '' };
+              state.accounts.push(newAcc);
+              saveState();
+              const fb = window.UniNestFirebase;
+              let syncedOnline = false;
+              let syncErrMsg = '';
+              if (fb && typeof fb.addVendor === 'function') {
+                try {
+                  if (await ensureCloudWriteAccess(user)) {
+                    await fb.addVendor(newAcc);
+                    syncedOnline = true;
+                  } else {
+                    syncErrMsg = 'Online admin session is not active yet.';
+                  }
+                } catch (err) {
+                  syncErrMsg = (err && err.message) || 'Could not reach the online server.';
+                  console.warn('Vendor account save deferred:', syncErrMsg);
                 }
-              } catch (err) {
-                console.warn('Vendor account save deferred:', (err && err.message) || err);
+              }
+              if (!syncedOnline) syncedDeptSessionIds.delete(user.id);
+              renderDashboardByRole(user);
+              showToast(
+                syncedOnline ? 'Vendor Added' : 'Saved on This Device Only',
+                syncedOnline
+                  ? `${vName} can now sign in on any device with "${vLogin}" / "${vCode}".`
+                  : `${vName} saved locally, but online login for "${vLogin}" is not active yet (${syncErrMsg || 'check internet and refresh'}).`
+              );
+            } finally {
+              if (submitBtn) {
+                submitBtn.disabled = false;
+                submitBtn.textContent = prevBtnText;
               }
             }
-            renderDashboardByRole(user);
-            showToast(
-              'Vendor Added',
-              syncedOnline
-                ? `${vName} can now sign in on any device with "${vLogin}" / "${vCode}".`
-                : `${vName} saved locally. Refresh once connected to sync login "${vLogin}".`
-            );
           });
           dashContent.querySelectorAll('[data-va-regen]').forEach(btn => {
             btn.addEventListener('click', async () => {
@@ -7941,22 +7995,22 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
               <form id="scout-admin-create-form" class="max-w-xl space-y-3.5">
                 <div>
                   <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Scout Full Name *</label>
-                  <input type="text" id="sct-a-name" required placeholder="e.g., Ebiere Johnson (Campus Scout)" class="w-full px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
+                  <input type="text" id="sct-a-name" required minlength="2" placeholder="e.g., Ebiere Johnson (Campus Scout)" class="w-full px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">University / Campus *</label>
-                    <input type="text" id="sct-a-uni" required placeholder="e.g., NDU / Amassoma" class="w-full px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
+                    <input type="text" id="sct-a-uni" required minlength="2" placeholder="e.g., NDU / Amassoma" class="w-full px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
                   </div>
                   <div>
                     <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Specialty *</label>
-                    <input type="text" id="sct-a-spec" required placeholder="Clearance &amp; Lodge Guide" class="w-full px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
+                    <input type="text" id="sct-a-spec" required minlength="2" placeholder="Clearance &amp; Lodge Guide" class="w-full px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
                   </div>
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Phone / WhatsApp *</label>
-                    <input type="tel" id="sct-a-phone" required placeholder="+234 806 000 0000" class="w-full px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
+                    <input type="tel" id="sct-a-phone" required minlength="6" placeholder="+234 806 000 0000" class="w-full px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
                   </div>
                   <div>
                     <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Scout Base Fee (₦) *</label>
@@ -8281,6 +8335,10 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
               showToast('Details Too Short', 'Scout name, university, and login name must be at least 2 characters.');
               return;
             }
+            if (phone.length < 6) {
+              showToast('Phone Too Short', 'Enter a valid phone / WhatsApp number (at least 6 digits).');
+              return;
+            }
             if (code.length < 4) {
               showToast('Code Too Short', 'Access code must be at least 4 characters.');
               return;
@@ -8289,39 +8347,59 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
               showToast('Login Name Exists', `"${loginName}" is already used by another account.`);
               return;
             }
-            const dateStr = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
-            const history = balance > 0
-              ? [{ id: `stx-${Date.now()}`, date: dateStr, amount: balance, balanceAfter: balance, channel: 'UBA · 2150445461', note: 'Opening Scout Earnings Balance', type: 'credit' }]
-              : [];
-            const newScout = {
-              id: `sct-${Date.now()}`, role: 'scout', name, location: uni, specialty: specialty || 'Clearance & Campus Support',
-              phone: phone || '+234 903 984 7154', whatsapp: String(phone || '2349039847154').replace(/\D/g, ''),
-              bio: bio || 'Verified UniNest Campus Scout assisting freshers with clearance and orientation.',
-              baseFee, unlockFee, active: true, reviews: [],
-              balance, jobsCompleted: 0, loginName, code,
-              avatar: '', history
-            };
-            state.accounts.push(newScout);
-            saveState();
-            const fb = window.UniNestFirebase;
-            let syncedOnline = false;
-            if (fb && typeof fb.addCampusScout === 'function') {
-              try {
-                if (await ensureCloudWriteAccess(user)) {
-                  await fb.addCampusScout(newScout, history[0]);
-                  syncedOnline = true;
+            const formEl = e.currentTarget;
+            const submitBtn = formEl?.querySelector('button[type="submit"]');
+            const prevBtnText = submitBtn ? submitBtn.textContent : '';
+            if (submitBtn) {
+              submitBtn.disabled = true;
+              submitBtn.textContent = 'Publishing Scout...';
+            }
+            try {
+              const dateStr = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+              const history = balance > 0
+                ? [{ id: `stx-${Date.now()}`, date: dateStr, amount: balance, balanceAfter: balance, channel: 'UBA · 2150445461', note: 'Opening Scout Earnings Balance', type: 'credit' }]
+                : [];
+              const waDigits = phone.replace(/\D/g, '');
+              const newScout = {
+                id: `sct-${Date.now()}`, role: 'scout', name, location: uni, specialty: specialty.length >= 2 ? specialty : 'Clearance & Campus Support',
+                phone, whatsapp: waDigits.length >= 6 ? waDigits : '2349039847154',
+                bio: bio || 'Verified UniNest Campus Scout assisting freshers with clearance and orientation.',
+                baseFee, unlockFee, active: true, reviews: [],
+                balance, jobsCompleted: 0, loginName, code,
+                avatar: '', history
+              };
+              state.accounts.push(newScout);
+              saveState();
+              const fb = window.UniNestFirebase;
+              let syncedOnline = false;
+              let syncErrMsg = '';
+              if (fb && typeof fb.addCampusScout === 'function') {
+                try {
+                  if (await ensureCloudWriteAccess(user)) {
+                    await fb.addCampusScout(newScout, history[0]);
+                    syncedOnline = true;
+                  } else {
+                    syncErrMsg = 'Online admin session is not active yet.';
+                  }
+                } catch (err) {
+                  syncErrMsg = (err && err.message) || 'Could not reach the online server.';
+                  console.warn('Scout account save deferred:', syncErrMsg);
                 }
-              } catch (err) {
-                console.warn('Scout account save deferred:', (err && err.message) || err);
+              }
+              if (!syncedOnline) syncedDeptSessionIds.delete(user.id);
+              renderDashboardByRole(user);
+              showToast(
+                syncedOnline ? 'Campus Scout Published' : 'Saved on This Device Only',
+                syncedOnline
+                  ? `${name} published at ₦${unlockFee.toLocaleString()} (Login: "${loginName}" / "${code}").`
+                  : `${name} saved locally, but online login for "${loginName}" is not active yet (${syncErrMsg || 'check internet and refresh'}).`
+              );
+            } finally {
+              if (submitBtn) {
+                submitBtn.disabled = false;
+                submitBtn.textContent = prevBtnText;
               }
             }
-            renderDashboardByRole(user);
-            showToast(
-              'Campus Scout Published',
-              syncedOnline
-                ? `${name} published at ₦${unlockFee.toLocaleString()} (Login: "${loginName}" / "${code}").`
-                : `${name} saved locally. Refresh once connected to sync login "${loginName}".`
-            );
           });
 
           dashContent.querySelectorAll('[data-sct-toggle]').forEach(btn => {
@@ -8694,12 +8772,12 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
               <form id="pha-add-form" class="max-w-xl space-y-3.5">
                 <div>
                   <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Helper Full Name &amp; Degree *</label>
-                  <input type="text" id="pha-name" required placeholder="e.g., Dr. Grace Nwosu" class="w-full px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
+                  <input type="text" id="pha-name" required minlength="2" placeholder="e.g., Dr. Grace Nwosu" class="w-full px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Campus / Location *</label>
-                    <input type="text" id="pha-campus" required placeholder="e.g., NDU / Amassoma" class="w-full px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
+                    <input type="text" id="pha-campus" required minlength="2" placeholder="e.g., NDU / Amassoma" class="w-full px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
                   </div>
                   <div>
                     <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Helper Base Fee (₦) *</label>
@@ -8712,11 +8790,11 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Phone / WhatsApp *</label>
-                    <input type="tel" id="pha-phone" required placeholder="+234 803 123 4567" class="w-full px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
+                    <input type="tel" id="pha-phone" required minlength="6" placeholder="+234 803 123 4567" class="w-full px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
                   </div>
                   <div>
                     <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Helper Email *</label>
-                    <input type="email" id="pha-email" required placeholder="grace@uninestnigeria.com" class="w-full px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
+                    <input type="email" id="pha-email" required minlength="3" placeholder="grace@uninestnigeria.com" class="w-full px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
                   </div>
                 </div>
                 <div>
@@ -8728,7 +8806,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
                 </div>
                 <div>
                   <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Specialty / Subjects *</label>
-                  <input type="text" id="pha-spec" required placeholder="e.g., SPSS Data Analysis &amp; Chapters 1-5" class="w-full px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
+                  <input type="text" id="pha-spec" required minlength="2" placeholder="e.g., SPSS Data Analysis &amp; Chapters 1-5" class="w-full px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
                 </div>
                 <div>
                   <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Short Bio *</label>
@@ -8943,8 +9021,16 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
             const bio = document.getElementById('pha-bio').value.trim();
             const loginName = document.getElementById('pha-login').value.trim().toLowerCase();
             const code = document.getElementById('pha-code').value.trim();
-            if (name.length < 2 || campus.length < 2 || loginName.length < 2) {
-              showToast('Details Too Short', 'Helper name, campus, and login name must be at least 2 characters.');
+            if (name.length < 2 || campus.length < 2 || specialty.length < 2 || loginName.length < 2) {
+              showToast('Details Too Short', 'Helper name, campus, specialty, and login name must each be at least 2 characters.');
+              return;
+            }
+            if (phone.length < 6) {
+              showToast('Phone Too Short', 'Enter a valid phone / WhatsApp number (at least 6 characters).');
+              return;
+            }
+            if (email.length < 3 || !email.includes('@')) {
+              showToast('Invalid Email', 'Enter a valid email address.');
               return;
             }
             if (code.length < 4) {
@@ -8955,33 +9041,53 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
               showToast('Login Name Exists', `"${loginName}" is already used by another account.`);
               return;
             }
-            const nowTs = Date.now();
-            const helperId = `helper-${nowTs}`;
-            const waDigits = phone.replace(/\D/g, '') || '2349039847154';
-            const newHelper = { id: helperId, name, campus, photo, specialty, bio, phone, whatsapp: waDigits, email, baseFee, unlockFee, active: true, reviews: [] };
-            const newAcc = { id: `ph-${nowTs}`, role: 'project_helper', helperId, name, location: campus, loginName, code, balance: 0, avatar: photo };
-            state.projectHelpers.unshift(newHelper);
-            state.accounts.push(newAcc);
-            saveState();
-            const fb = window.UniNestFirebase;
-            let syncedOnline = false;
-            if (fb && typeof fb.addProjectHelper === 'function') {
-              try {
-                if (await ensureCloudWriteAccess(user)) {
-                  await fb.addProjectHelper(newHelper, newAcc);
-                  syncedOnline = true;
+            const formEl = e.currentTarget;
+            const submitBtn = formEl?.querySelector('button[type="submit"]');
+            const prevBtnText = submitBtn ? submitBtn.textContent : '';
+            if (submitBtn) {
+              submitBtn.disabled = true;
+              submitBtn.textContent = 'Posting Helper...';
+            }
+            try {
+              const nowTs = Date.now();
+              const helperId = `helper-${nowTs}`;
+              const rawDigits = phone.replace(/\D/g, '');
+              const waDigits = rawDigits.length >= 6 ? rawDigits : '2349039847154';
+              const newHelper = { id: helperId, name, campus, photo, specialty, bio, phone, whatsapp: waDigits, email, baseFee, unlockFee, active: true, reviews: [] };
+              const newAcc = { id: `ph-${nowTs}`, role: 'project_helper', helperId, name, location: campus, loginName, code, balance: 0, avatar: photo };
+              state.projectHelpers.unshift(newHelper);
+              state.accounts.push(newAcc);
+              saveState();
+              const fb = window.UniNestFirebase;
+              let syncedOnline = false;
+              let syncErrMsg = '';
+              if (fb && typeof fb.addProjectHelper === 'function') {
+                try {
+                  if (await ensureCloudWriteAccess(user)) {
+                    await fb.addProjectHelper(newHelper, newAcc);
+                    syncedOnline = true;
+                  } else {
+                    syncErrMsg = 'Online admin session is not active yet.';
+                  }
+                } catch (err) {
+                  syncErrMsg = (err && err.message) || 'Could not reach the online server.';
+                  console.warn('Helper account save deferred:', syncErrMsg);
                 }
-              } catch (err) {
-                console.warn('Helper account save deferred:', (err && err.message) || err);
+              }
+              if (!syncedOnline) syncedDeptSessionIds.delete(user.id);
+              renderDashboardByRole(user);
+              showToast(
+                syncedOnline ? 'Project Helper Posted' : 'Saved on This Device Only',
+                syncedOnline
+                  ? `${name} published at ₦${unlockFee.toLocaleString()} (Login: "${loginName}" / "${code}").`
+                  : `${name} saved locally, but online login for "${loginName}" is not active yet (${syncErrMsg || 'check internet and refresh'}).`
+              );
+            } finally {
+              if (submitBtn) {
+                submitBtn.disabled = false;
+                submitBtn.textContent = prevBtnText;
               }
             }
-            renderDashboardByRole(user);
-            showToast(
-              'Project Helper Posted',
-              syncedOnline
-                ? `${name} published at ₦${unlockFee.toLocaleString()} (Login: "${loginName}" / "${code}").`
-                : `${name} saved locally. Refresh once connected to sync login "${loginName}".`
-            );
           });
           dashContent.querySelectorAll('[data-pha-toggle]').forEach(btn => {
             btn.addEventListener('click', async () => {
