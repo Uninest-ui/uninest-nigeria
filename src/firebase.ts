@@ -96,11 +96,50 @@ export async function testConnection(): Promise<boolean> {
   }
 }
 
+export type AnonAuthBlockReason = 'admin_disabled' | 'network' | null;
+
 let activeGoogleSignIn: Promise<User> | null = null;
 let activeAnonSignIn: Promise<User | null> | null = null;
+let lastAnonAuthBlockReason: AnonAuthBlockReason = null;
+
+export function getAnonAuthBlockReason(): AnonAuthBlockReason {
+  return lastAnonAuthBlockReason;
+}
+
+export async function checkAnonymousAuthEnabled(): Promise<'enabled' | 'admin_disabled' | 'network'> {
+  try {
+    const apiKey = encodeURIComponent(resolvedFirebaseConfig.apiKey || '');
+    const res = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${apiKey}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({}),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data && typeof data.idToken === 'string') {
+      lastAnonAuthBlockReason = null;
+      // Clean up the temporary probe user so we do not leave orphan accounts
+      void fetch(`https://identitytoolkit.googleapis.com/v1/accounts:delete?key=${apiKey}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ idToken: data.idToken }),
+      }).catch(() => {});
+      return 'enabled';
+    }
+    const errMsg = String(data?.error?.message || '').toUpperCase();
+    if (errMsg.includes('ADMIN_ONLY_OPERATION') || errMsg.includes('OPERATION_NOT_ALLOWED')) {
+      lastAnonAuthBlockReason = 'admin_disabled';
+      return 'admin_disabled';
+    }
+    return 'network';
+  } catch {
+    lastAnonAuthBlockReason = 'network';
+    return 'network';
+  }
+}
 
 export async function signInCustomerAnonymously(): Promise<User | null> {
   if (auth.currentUser) {
+    lastAnonAuthBlockReason = null;
     return auth.currentUser;
   }
   if (activeAnonSignIn) {
@@ -109,12 +148,17 @@ export async function signInCustomerAnonymously(): Promise<User | null> {
   activeAnonSignIn = (async () => {
     try {
       const cred = await signInAnonymously(auth);
+      lastAnonAuthBlockReason = null;
       return cred.user;
     } catch (err: any) {
       const code = err && typeof err.code === 'string' ? err.code : '';
       if (code === 'auth/operation-not-allowed' || code === 'auth/admin-restricted-operation') {
+        lastAnonAuthBlockReason = 'admin_disabled';
         console.warn('Anonymous auth is not yet enabled in Firebase Authentication -> Sign-in method.');
         return null;
+      }
+      if (code === 'auth/network-request-failed') {
+        lastAnonAuthBlockReason = 'network';
       }
       console.warn('Silent customer auth deferred:', (err && err.message) || err);
       return null;

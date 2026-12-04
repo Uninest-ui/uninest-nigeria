@@ -3225,6 +3225,7 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
       let saCleanConfirmPending = false;
       let saAutoCleanAttempted = false;
       let saLastSyncSummary = '';
+      let saAnonAuthStatus = 'unchecked';
 
       function isSuperAdminWebsiteSession() {
         const sess = typeof getSessionAccount === 'function' ? getSessionAccount() : null;
@@ -6526,8 +6527,13 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
 
             if (!match) {
               if (loginErrorEl) {
+                const anonReason = (!isSuperAdminAttempt && fb)
+                  ? ((typeof fb.getAnonAuthBlockReason === 'function' ? fb.getAnonAuthBlockReason() : null) || latestCloudSnap?.anonAuthBlockReason || null)
+                  : null;
                 loginErrorEl.textContent = (!isSuperAdminAttempt && fb && !cloudLookupReachable)
-                  ? 'Connection error: Could not reach the login server. Check your internet connection and tap Log In again.'
+                  ? (anonReason === 'admin_disabled'
+                      ? 'Device sign-in is not activated on the server yet. Please ask the Site Owner to turn on partner device login in Super Admin.'
+                      : 'Connection error: Could not reach the login server. Check your internet connection and tap Log In again.')
                   : 'Invalid Login Name or Password. Please verify your credentials.';
                 loginErrorEl.classList.remove('hidden');
               }
@@ -6779,6 +6785,19 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
           };
           const activeMeta = superSectionMeta[superAdminTab] || superSectionMeta.overview;
 
+          const effAnonStatus = saAnonAuthStatus === 'unchecked' && cloudSnap?.anonAuthBlockReason === 'admin_disabled'
+            ? 'admin_disabled'
+            : saAnonAuthStatus;
+          const anonStatusText = effAnonStatus === 'checking'
+            ? 'Checking device login access...'
+            : effAnonStatus === 'enabled'
+              ? 'Enabled — Vendors, Helpers, Scouts & Customers can log in from their own devices.'
+              : effAnonStatus === 'admin_disabled'
+                ? 'Blocked (Anonymous Sign-In is turned OFF in Firebase Console). Partners cannot log in on their own devices until you enable it.'
+                : effAnonStatus === 'network'
+                  ? 'Could not verify right now (network check failed).'
+                  : 'Click "Test Device Login" to check if partners can sign in from their own phones.';
+
           const syncTabHtml = `
             <div class="space-y-4">
               <div id="sa-connected-bar" class="${isGoogleSuperAdmin ? '' : 'hidden'} flex flex-wrap items-center justify-between gap-2 p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-xs">
@@ -6813,6 +6832,23 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
                     ${saSyncInFlight ? 'Syncing Everything...' : 'Sync Everything to Firebase'}
                   </button>
                 </div>
+              </div>
+
+              <div class="p-4 rounded-xl ${effAnonStatus === 'admin_disabled' ? 'bg-rose-500/10 border border-rose-500/30' : effAnonStatus === 'enabled' ? 'bg-emerald-500/10 border border-emerald-500/30' : 'bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700'} space-y-3">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div class="text-xs min-w-0 flex-1">
+                    <span class="font-extrabold text-slate-900 dark:text-white block">External Device Login Setup (Vendors, Helpers, Scouts &amp; Customers)</span>
+                    <span id="sa-anon-auth-status" class="${effAnonStatus === 'admin_disabled' ? 'text-rose-600 dark:text-rose-400 font-semibold' : effAnonStatus === 'enabled' ? 'text-emerald-700 dark:text-emerald-400 font-semibold' : 'text-slate-600 dark:text-slate-300'} break-words block mt-0.5">${escapeHtml(anonStatusText)}</span>
+                  </div>
+                  <button type="button" id="sa-test-anon-auth-btn" ${effAnonStatus === 'checking' ? 'disabled' : ''} class="w-full sm:w-auto px-4 py-2.5 rounded-lg bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:bg-indigo-600 hover:text-white disabled:opacity-50 text-xs font-extrabold transition cursor-pointer whitespace-nowrap shrink-0">
+                    ${effAnonStatus === 'checking' ? 'Checking...' : 'Test Device Login'}
+                  </button>
+                </div>
+                <ol class="text-[11px] text-slate-600 dark:text-slate-300 list-decimal pl-4 space-y-1">
+                  <li>Open <strong>Firebase Console</strong> &rarr; select project <code class="font-mono font-bold">basic-cistern-914dk</code> &rarr; <strong>Authentication</strong> &rarr; <strong>Sign-in method</strong>.</li>
+                  <li>Click <strong>Add new provider</strong> &rarr; <strong>Anonymous</strong> &rarr; toggle <strong>Enable</strong> &rarr; <strong>Save</strong>.</li>
+                  <li>Under <strong>Authentication</strong> &rarr; <strong>Settings</strong> &rarr; <strong>Authorized domains</strong>, confirm <code class="font-mono font-bold">uninestnigeria.com.ng</code> is listed.</li>
+                </ol>
               </div>
             </div>
           `;
@@ -6935,6 +6971,25 @@ Hello UniNest Desk, I submitted an online inquiry form. Please connect me with a
           if (saSyncCleanBtnEl) {
             saSyncCleanBtnEl.addEventListener('click', async () => {
               await runSuperAdminCleanEarnings(false);
+            });
+          }
+          const saTestAnonBtnEl = document.getElementById('sa-test-anon-auth-btn');
+          if (saTestAnonBtnEl) {
+            saTestAnonBtnEl.addEventListener('click', async () => {
+              const fb = window.UniNestFirebase;
+              if (!fb || typeof fb.testAnonymousAuthAccess !== 'function') return;
+              saAnonAuthStatus = 'checking';
+              renderDashboardByRole(user);
+              const result = await fb.testAnonymousAuthAccess();
+              saAnonAuthStatus = result;
+              renderDashboardByRole(user);
+              if (result === 'enabled') {
+                showToast('Device Login Ready', 'Anonymous Sign-In is enabled! Partners and customers can now log in from any device.');
+              } else if (result === 'admin_disabled') {
+                showToast('Anonymous Sign-In Disabled', 'Turn on Anonymous Sign-In in Firebase Console -> Authentication -> Sign-in method.');
+              } else {
+                showToast('Check Failed', 'Could not reach Firebase Authentication. Check your internet connection and retry.');
+              }
             });
           }
           return;

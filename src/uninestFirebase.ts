@@ -23,8 +23,11 @@ import {
   signInWithGoogle,
   signInWithEmailPassword,
   signInCustomerAnonymously,
+  getAnonAuthBlockReason,
+  checkAnonymousAuthEnabled,
   signOutGoogle,
   testConnection,
+  type AnonAuthBlockReason,
 } from './firebase';
 import blueprint from '../firebase-blueprint.json';
 
@@ -149,6 +152,7 @@ export interface UniNestCloudSnapshot {
   helperAdminBalance: number;
   earningsResetChecked: boolean;
   earningsResetReady: boolean;
+  anonAuthBlockReason: AnonAuthBlockReason;
 }
 
 class UniNestFirebaseEngine {
@@ -185,6 +189,7 @@ class UniNestFirebaseEngine {
     helperAdminBalance: 0,
     earningsResetChecked: false,
     earningsResetReady: false,
+    anonAuthBlockReason: null,
   };
 
   private emit() {
@@ -670,14 +675,29 @@ class UniNestFirebaseEngine {
     this.emit();
   }
 
+  public getAnonAuthBlockReason(): AnonAuthBlockReason {
+    return getAnonAuthBlockReason();
+  }
+
+  public async testAnonymousAuthAccess(): Promise<'enabled' | 'admin_disabled' | 'network'> {
+    const result = await checkAnonymousAuthEnabled();
+    this.snapshot.anonAuthBlockReason = result === 'admin_disabled' ? 'admin_disabled' : result === 'network' ? 'network' : null;
+    this.emit();
+    return result;
+  }
+
   public async ensureCustomerAuth(): Promise<User | null> {
     if (auth.currentUser) {
+      this.snapshot.anonAuthBlockReason = null;
       await this.hydrateUserSnapshot(auth.currentUser);
       return auth.currentUser;
     }
     const u = await signInCustomerAnonymously();
+    this.snapshot.anonAuthBlockReason = getAnonAuthBlockReason();
     if (u) {
       await this.hydrateUserSnapshot(u);
+    } else {
+      this.emit();
     }
     return u;
   }
@@ -1559,7 +1579,11 @@ class UniNestFirebaseEngine {
     if (!rawLogin || !trimmedCode) return null;
 
     const u = auth.currentUser || (await signInCustomerAnonymously());
-    if (!u) return null;
+    this.snapshot.anonAuthBlockReason = getAnonAuthBlockReason();
+    if (!u) {
+      this.emit();
+      return null;
+    }
 
     const candidates = rawLogin === 'scoutadmin'
       ? ['scoutadmin', 'scoutsadmin']
